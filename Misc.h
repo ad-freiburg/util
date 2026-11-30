@@ -585,7 +585,8 @@ size_t lowerBound(const std::vector<T, Alloc>& v, size_t i, const K& key) {
 
 // _____________________________________________________________________________
 template <typename T, typename K>
-size_t lowerBound(BlockReaderCursor<T>& c, size_t i, const K& key) {
+size_t lowerBound(IndexedBlockReaderCursor<T>& c, size_t i,
+                  const K& key) {
   return c.lowerBound(i, key);
 }
 

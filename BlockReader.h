@@ -42,6 +42,9 @@ template <typename T>
 class BlockReader;
 
 template <typename T>
+class IndexedBlockReader;
+
+template <typename T>
 class BlockReaderCursor {
  public:
   typedef T value_type;
@@ -51,10 +54,7 @@ class BlockReaderCursor {
   size_t size() const;
   T at(size_t i);
 
-  template <typename K>
-  size_t lowerBound(size_t i, const K& key);
-
- private:
+ protected:
   void load(size_t block);
 
   const BlockReader<T>* _reader;
@@ -63,8 +63,20 @@ class BlockReaderCursor {
   size_t _bufEnd;
 };
 
-// simple file reader which offers a cursor providing at() and lowerbound(),
-// builds a block index of size blockSize on load used in lowerbound()
+template <typename T>
+class IndexedBlockReaderCursor : public BlockReaderCursor<T> {
+ public:
+  explicit IndexedBlockReaderCursor(const IndexedBlockReader<T>* reader);
+
+  template <typename K>
+  size_t lowerBound(size_t i, const K& key);
+
+ private:
+  const IndexedBlockReader<T>* _ireader;
+};
+
+// simple file reader which offers a cursor providing at(), reading blocks of
+// size blockSize
 template <typename T>
 class BlockReader : public BlockReaderBase {
  public:
@@ -77,14 +89,14 @@ class BlockReader : public BlockReaderBase {
   BlockReader(BlockReader&& o) = default;
   BlockReader& operator=(BlockReader&& o) = default;
 
-  // this opens and build a lookup index with blocks of size blockSize
   void open(const std::string& fname, size_t off, size_t num);
   void close();
 
   size_t size() const { return _size; }
   size_t blockSize() const { return _blockSize; }
 
-  const std::vector<T>& index() const { return _idx; }
+  // read num elements starting at first directly into out (no buffernig)
+  void read(size_t first, size_t num, T* out) const;
 
   BlockReaderCursor<T> cursor() const { return Cursor(this); }
 
@@ -96,7 +108,31 @@ class BlockReader : public BlockReaderBase {
 
   size_t _blockSize;
   size_t _size;
+};
 
+// block reader which builds an index of the first element of
+// each block on open, used for faster lowerbound()
+template <typename T>
+class IndexedBlockReader : public BlockReader<T> {
+ public:
+  IndexedBlockReader() : BlockReader<T>() {}
+  explicit IndexedBlockReader(size_t blockSize) : BlockReader<T>(blockSize) {}
+
+  IndexedBlockReader(IndexedBlockReader&& o) = default;
+  IndexedBlockReader& operator=(IndexedBlockReader&& o) = default;
+
+  // this opens and builds a lookup index with blocks of size blockSize
+  void open(const std::string& fname, size_t off, size_t num);
+  void close();
+
+  const std::vector<T>& index() const { return _idx; }
+
+  IndexedBlockReaderCursor<T> cursor() const { return Cursor(this); }
+
+  // for convenience
+  typedef IndexedBlockReaderCursor<T> Cursor;
+
+ private:
   std::vector<T> _idx;
 };
 

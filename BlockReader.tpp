@@ -11,21 +11,6 @@ template <typename T>
 void BlockReader<T>::open(const std::string& fname, size_t off, size_t num) {
   close();
   openFile(fname, off);
-
-  std::vector<T> buf(std::min(num, 64 * _blockSize));
-  _idx.reserve(num / _blockSize + 1);
-
-  try {
-    for (size_t i = 0; i < num; i += buf.size()) {
-      size_t n = std::min(buf.size(), num - i);
-      readBytes(buf.data(), n * sizeof(T), i * sizeof(T));
-      for (size_t k = 0; k < n; k += _blockSize) _idx.push_back(buf[k]);
-    }
-  } catch (...) {
-    close();
-    throw;
-  }
-
   _size = num;
 }
 
@@ -34,6 +19,43 @@ template <typename T>
 void BlockReader<T>::close() {
   closeFile();
   _size = 0;
+}
+
+// _____________________________________________________________________________
+template <typename T>
+void BlockReader<T>::read(size_t first, size_t num, T* out) const {
+  if (first > _size || num > _size - first)
+    throw std::out_of_range("BlockReader: out of range");
+  readBytes(out, num * sizeof(T), first * sizeof(T));
+}
+
+// _____________________________________________________________________________
+template <typename T>
+void IndexedBlockReader<T>::open(const std::string& fname, size_t off,
+                                 size_t num) {
+  close();
+  BlockReader<T>::open(fname, off, num);
+
+  const size_t bs = this->blockSize();
+  std::vector<T> buf(std::min(num, 64 * bs));
+  _idx.reserve(num / bs + 1);
+
+  try {
+    for (size_t i = 0; i < num; i += buf.size()) {
+      size_t n = std::min(buf.size(), num - i);
+      this->readBytes(buf.data(), n * sizeof(T), i * sizeof(T));
+      for (size_t k = 0; k < n; k += bs) _idx.push_back(buf[k]);
+    }
+  } catch (...) {
+    close();
+    throw;
+  }
+}
+
+// _____________________________________________________________________________
+template <typename T>
+void IndexedBlockReader<T>::close() {
+  BlockReader<T>::close();
   std::vector<T>().swap(_idx);
 }
 
@@ -59,19 +81,27 @@ T BlockReaderCursor<T>::at(size_t i) {
 
 // _____________________________________________________________________________
 template <typename T>
+IndexedBlockReaderCursor<T>::IndexedBlockReaderCursor(
+    const IndexedBlockReader<T>* reader)
+    : BlockReaderCursor<T>(reader), _ireader(reader) {}
+
+// _____________________________________________________________________________
+template <typename T>
 template <typename K>
-size_t BlockReaderCursor<T>::lowerBound(size_t i, const K& key) {
-  // this lowerBound implementation
-  const auto& idx = _reader->index();
-  const size_t bs = _reader->blockSize();
+size_t IndexedBlockReaderCursor<T>::lowerBound(size_t i, const K& key) {
+  const auto& idx = _ireader->index();
+  const size_t bs = _ireader->blockSize();
+  const auto& buf = this->_buf;
+  const size_t bufStart = this->_bufStart;
+  const size_t bufEnd = this->_bufEnd;
 
   // access outside range
-  if (i >= _reader->size()) return _reader->size();
+  if (i >= _ireader->size()) return _ireader->size();
 
   // we already have the right block
-  if (i >= _bufStart && i < _bufEnd && !(_buf.back() < key)) {
-    return std::lower_bound(_buf.begin() + (i - _bufStart), _buf.end(), key) -
-           _buf.begin() + _bufStart;
+  if (i >= bufStart && i < bufEnd && !(buf.back() < key)) {
+    return std::lower_bound(buf.begin() + (i - bufStart), buf.end(), key) -
+           buf.begin() + bufStart;
   }
 
   // gallopping search for the right block ...
@@ -89,11 +119,12 @@ size_t BlockReaderCursor<T>::lowerBound(size_t i, const K& key) {
 
   // now search the block
   size_t start = std::max(i, (b - 1) * bs);
-  at(start);  // load the block into buffer
+  this->at(start);  // load the block into buffer
 
-  return std::lower_bound(_buf.begin() + (start - _bufStart),
-                          _buf.begin() + (_bufEnd - _bufStart), key) -
-         _buf.begin() + _bufStart;
+  return std::lower_bound(buf.begin() + (start - this->_bufStart),
+                          buf.begin() + (this->_bufEnd - this->_bufStart),
+                          key) -
+         buf.begin() + this->_bufStart;
 }
 
 // _____________________________________________________________________________

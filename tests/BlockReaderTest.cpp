@@ -20,6 +20,7 @@
 #include "util/tests/BlockReaderTest.h"
 
 using util::BlockReader;
+using util::IndexedBlockReader;
 
 namespace {
 
@@ -119,12 +120,12 @@ void BlockReaderTest::run() {
       std::string fname = writeTmp(elems, 13);
 
       for (size_t bs : blockSizes) {
-        BlockReader<Elem> r(bs);
+        IndexedBlockReader<Elem> r(bs);
         r.open(fname, 13, n);
         TEST(r.isOpen());
         TEST(r.size(), ==, n);
 
-        BlockReader<Elem>::Cursor c = r.cursor();
+        IndexedBlockReader<Elem>::Cursor c = r.cursor();
 
         for (size_t i = 0; i < n; i++) TEST(c.at(i).id, ==, i);
         for (size_t i = n; i > 0; i--) TEST(c.at(i - 1).id, ==, i - 1);
@@ -141,7 +142,7 @@ void BlockReaderTest::run() {
           }
         }
 
-        BlockReader<Elem>::Cursor c2 = r.cursor();
+        IndexedBlockReader<Elem>::Cursor c2 = r.cursor();
         size_t j = 0;
         for (uint64_t k = 0; k <= maxKey; k += 1 + rng() % 7) {
           j = c2.lowerBound(j, k);
@@ -160,28 +161,83 @@ void BlockReaderTest::run() {
     std::string fname = writeTmp(elems, 0);
 
     {
-      BlockReader<Elem> r;
+      IndexedBlockReader<Elem> r;
       TEST_THROWS(std::runtime_error,
                   r.open("/tmp/blockreadertest-nirvana", 0, 1));
       TEST(!r.isOpen());
     }
 
     {
-      BlockReader<Elem> r(4);
+      IndexedBlockReader<Elem> r(4);
       TEST_THROWS(std::runtime_error, r.open(fname, 0, 11));
       TEST(!r.isOpen());
       TEST(r.size(), ==, 0);
     }
 
     {
-      BlockReader<Elem> r(4);
+      IndexedBlockReader<Elem> r(4);
       r.open(fname, 0, elems.size());
-      BlockReader<Elem>::Cursor c = r.cursor();
+      IndexedBlockReader<Elem>::Cursor c = r.cursor();
       TEST_THROWS(std::out_of_range, c.at(10));
       TEST(c.at(9).key, ==, 9);
     }
 
     unlink(fname.c_str());
+  }
+
+  {
+    std::mt19937_64 rng(3);
+    size_t sizes[] = {0, 1, 2, 7, 8, 9, 100, 1000};
+    size_t blockSizes[] = {1, 2, 3, 8, 64, 4096};
+
+    for (size_t n : sizes) {
+      std::vector<Elem> elems(n);
+      for (size_t i = 0; i < n; i++) {
+        elems[i].key = rng();
+        elems[i].id = static_cast<uint32_t>(i);
+      }
+      std::string fname = writeTmp(elems, 7);
+
+      for (size_t bs : blockSizes) {
+        BlockReader<Elem> r(bs);
+        r.open(fname, 7, n);
+        TEST(r.isOpen());
+        TEST(r.size(), ==, n);
+
+        BlockReader<Elem>::Cursor c = r.cursor();
+        for (size_t i = 0; i < n; i++) TEST(c.at(i).key, ==, elems[i].key);
+        for (size_t i = n; i > 0; i--) TEST(c.at(i - 1).id, ==, i - 1);
+        for (size_t k = 0; k < n; k++) {
+          size_t i = rng() % n;
+          TEST(c.at(i).key, ==, elems[i].key);
+        }
+        TEST_THROWS(std::out_of_range, c.at(n));
+
+        for (size_t k = 0; k < 20 && n; k++) {
+          size_t first = rng() % n;
+          size_t num = rng() % (n - first + 1);
+          std::vector<Elem> out(num);
+          r.read(first, num, out.data());
+          for (size_t i = 0; i < num; i++) {
+            TEST(out[i].key, ==, elems[first + i].key);
+            TEST(out[i].id, ==, first + i);
+          }
+        }
+        r.read(n, 0, nullptr);
+        Elem e;
+        TEST_THROWS(std::out_of_range, r.read(n, 1, &e));
+        TEST_THROWS(std::out_of_range, r.read(n + 1, 0, &e));
+      }
+
+      {
+        BlockReader<Elem> r(4);
+        r.open(fname, 7, n + 1);
+        BlockReader<Elem>::Cursor c = r.cursor();
+        TEST_THROWS(std::runtime_error, c.at(n));
+      }
+
+      unlink(fname.c_str());
+    }
   }
 
   {
@@ -231,22 +287,22 @@ void BlockReaderTest::run() {
         TEST(join(queries, constElems) == queriesByElems);
 
         for (size_t bs : blockSizes) {
-          BlockReader<Elem> er(bs);
+          IndexedBlockReader<Elem> er(bs);
           er.open(elemFname, 5, elems.size());
-          BlockReader<Other> qr(bs);
+          IndexedBlockReader<Other> qr(bs);
           qr.open(queryFname, 0, queries.size());
 
           // cursor vs vector
-          BlockReader<Elem>::Cursor ec = er.cursor();
+          IndexedBlockReader<Elem>::Cursor ec = er.cursor();
           TEST(join(ec, queries) == elemsByQueries);
 
           // vector vs cursor
-          BlockReader<Other>::Cursor qc = qr.cursor();
+          IndexedBlockReader<Other>::Cursor qc = qr.cursor();
           TEST(join(elems, qc) == elemsByQueries);
 
           // cursor vs cursor
-          BlockReader<Elem>::Cursor ec2 = er.cursor();
-          BlockReader<Other>::Cursor qc2 = qr.cursor();
+          IndexedBlockReader<Elem>::Cursor ec2 = er.cursor();
+          IndexedBlockReader<Other>::Cursor qc2 = qr.cursor();
           TEST(join(qc2, ec2) == queriesByElems);
         }
 
