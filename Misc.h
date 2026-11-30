@@ -7,6 +7,7 @@
 
 #define FMT_HEADER_ONLY
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -25,6 +26,7 @@
 #endif
 #include <sys/types.h>
 
+#include "BlockReader.h"
 #include "JobQueue.h"
 
 static const size_t SORT_BUFFER_S = 64 * 128 * 1024;
@@ -470,7 +472,14 @@ std::string getHomeDir();
 
 std::string getTmpDir();
 
-std::string getTmpFName(std::string dir, std::string name, std::string postf);
+std::string getTmpFName(std::string dir, std::string name,
+                        std::string postf = "");
+
+int getTmpF(const std::string& dir, const std::string& name,
+            const std::string& postf = "", std::string* fname = 0);
+
+int getTmpFUnlinked(const std::string& dir, const std::string& name,
+                    const std::string& postf = "");
 
 std::string rgbToHex(int r, int g, int b);
 
@@ -489,11 +498,12 @@ inline std::string readableSize(double size) {
 }
 
 void sortPart(int file, size_t objSize, size_t part, unsigned char* buf,
-              unsigned char* partbuf, size_t bufferSize, size_t partsBufSize,
-              size_t* partsize, int (*cmpf)(const void*, const void*));
+              unsigned char* partbuf, size_t bufferSize, size_t fsize,
+              size_t partsBufSize, size_t* partsize,
+              int (*cmpf)(const void*, const void*));
 
 void processSortQueue(util::JobQueue<SortJob>* jobs, int file, size_t objSize,
-                      unsigned char* buf, size_t bufferSize,
+                      unsigned char* buf, size_t bufferSize, size_t fsize,
                       size_t partsBufSize, size_t* partsize,
                       int (*cmpf)(const void*, const void*));
 
@@ -552,6 +562,60 @@ class approx {
 
 size_t getPeakRSS();
 size_t getCurrentRSS();
+
+// _____________________________________________________________________________
+template <typename T, typename Alloc, typename K>
+size_t lowerBound(const std::vector<T, Alloc>& v, size_t i, const K& key) {
+  const size_t n = v.size();
+  if (i >= n) return n;
+  if (!(v[i] < key)) return i;
+
+  // do a galloping search first ...
+  size_t l = i;
+  size_t step = 1;
+  while (l + step < n && v[l + step] < key) {
+    l += step;
+    step *= 2;
+  }
+
+  // ... then a binary search
+  size_t r = std::min(n, l + step);
+  return std::lower_bound(v.begin() + l + 1, v.begin() + r, key) - v.begin();
+}
+
+// _____________________________________________________________________________
+template <typename T, typename K>
+size_t lowerBound(IndexedBlockReaderCursor<T>& c, size_t i,
+                  const K& key) {
+  return c.lowerBound(i, key);
+}
+
+// _____________________________________________________________________________
+template <typename As, typename Bs, typename F>
+void mergeJoin(As& as, Bs& bs, F cb) {
+  // simple merge join which reports pairs via c(), assumes As and Bs have
+  // .at(), a lowerBound() overload, and operator< exists on their value types
+  size_t i = 0;
+  size_t j = 0;
+
+  while (i < bs.size() && j < as.size()) {
+    auto b = bs.at(i);
+    auto a = as.at(j);
+
+    if (b < a) {
+      i = lowerBound(bs, i + 1, a);
+    } else if (a < b) {
+      j = lowerBound(as, j + 1, b);
+    } else {
+      for (size_t k = j; k < as.size(); k++) {
+        auto ak = as.at(k);
+        if (b < ak) break;
+        cb(ak, b);
+      }
+      i++;
+    }
+  }
+}
 
 }  // namespace util
 
