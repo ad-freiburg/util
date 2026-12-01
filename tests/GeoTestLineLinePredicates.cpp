@@ -1180,4 +1180,13 @@ void GeoTest::testLineLinePredicates() {
     TEST(geo::intersectsCovers(emptyLine, line) == allFalse);
     TEST(geo::intersectsCovers(emptyLine, emptyLine) == allFalse);
   }
+
+  {
+    // a is self-intersecting
+    XSortedLine<int> a(lineFromWKT<int>("LINESTRING(2 5, -4 1, 2 -6, -3 5)"));
+    XSortedLine<int> b(lineFromWKT<int>("LINESTRING(-2 4, 8 -4, 8 1)"));
+
+    TEST(std::get<0>(geo::intersectsCovers(a, b)));
+    TEST(std::get<0>(geo::intersectsCovers(b, a)));
+  }
 }
