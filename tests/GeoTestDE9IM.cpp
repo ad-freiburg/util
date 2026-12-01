@@ -293,5 +293,15 @@ void GeoTest::testDE9IM() {
     TEST(de9im, ==, "101FF0FF2");
   }
 
+  {
+    auto a = lineFromWKT<int>("LINESTRING(-4 -1,1 -3,6 -3,6 5)");
+    auto b = lineFromWKT<int>("LINESTRING(-2 -3,8 -5,2 3,6 0)");
+    XSortedLine<int> ax(a);
+    XSortedLine<int> bx(b);
+
+    TEST(geo::DE9IM(ax, bx), ==, "001FF0102");
+    TEST(geo::DE9IM(bx, ax), ==, "0F10F0102");
+  }
+
   testDE9IMEmpty();
 }

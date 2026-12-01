@@ -2046,8 +2046,8 @@ uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
 
           do {
             auto r = C<T>::check(
-                above->seg, above->prevAng, above->firstIsBoundary,
-                above->nextAng, above->secondIsBoundary, ls1[i].origSeg(),
+                a->seg, a->prevAng, a->firstIsBoundary,
+                a->nextAng, a->secondIsBoundary, ls1[i].origSeg(),
                 ls1[i].rawPrevAng(), ls1[i].firstIsBoundary(),
                 ls1[i].rawNextAng(), ls1[i].secondIsBoundary());
             ret |= r;
