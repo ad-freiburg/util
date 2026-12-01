@@ -2052,7 +2052,9 @@ uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
                 ls1[i].rawNextAng(), ls1[i].secondIsBoundary());
             ret |= r;
 
-            if (!r) break;
+            if (!r && a->seg.first.getX() != ls1[i].p.getX() &&
+                a->seg.second.getX() != ls1[i].p.getX())
+              break;
 
             a = std::next(a);
           } while (a != active2.end());
@@ -2068,7 +2070,10 @@ uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
                             ls1[i].rawNextAng(), ls1[i].secondIsBoundary());
             ret |= r;
 
-            if (!r || a == active2.begin()) break;
+            if ((!r && a->seg.first.getX() != ls1[i].p.getX() &&
+                 a->seg.second.getX() != ls1[i].p.getX()) ||
+                a == active2.begin())
+              break;
             a = std::prev(a);
           } while (1);
         }
@@ -2167,7 +2172,9 @@ uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
                                  a->firstIsBoundary, a->nextAng,
                                  a->secondIsBoundary);
             ret |= r;
-            if (!r) break;
+            if (!r && a->seg.first.getX() != ls2[j].p.getX() &&
+                a->seg.second.getX() != ls2[j].p.getX())
+              break;
             a = std::next(a);
           } while (a != active1.end());
         }
@@ -2182,7 +2189,10 @@ uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
                                  a->firstIsBoundary, a->nextAng,
                                  a->secondIsBoundary);
             ret |= r;
-            if (!r || a == active1.begin()) break;
+            if ((!r && a->seg.first.getX() != ls2[j].p.getX() &&
+                 a->seg.second.getX() != ls2[j].p.getX()) ||
+                a == active1.begin())
+              break;
             a = std::prev(a);
           } while (1);
         }
