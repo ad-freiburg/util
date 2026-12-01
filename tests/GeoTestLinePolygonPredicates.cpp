@@ -501,5 +501,7 @@ void GeoTest::testLinePolygonPredicates() {
 
     TEST(std::get<0>(geo::intersectsContainsCovers(a, b)));
     TEST(geo::DE9IM(b, a).intersects());
+    TEST(geo::DE9IM(a, b), ==, "101FF0212");
+    TEST(geo::DE9IM(b, a), ==, "1F20F1102");
   }
 }

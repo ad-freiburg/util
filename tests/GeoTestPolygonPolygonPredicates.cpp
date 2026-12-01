@@ -1130,5 +1130,7 @@ void GeoTest::testPolygonPolygonPredicates() {
 
     TEST(std::get<0>(geo::intersectsContainsCovers(a, b)));
     TEST(std::get<0>(geo::intersectsContainsCovers(b, a)));
+    TEST(geo::DE9IM(a, b), ==, "212101212");
+    TEST(geo::DE9IM(b, a), ==, "212101212");
   }
 }

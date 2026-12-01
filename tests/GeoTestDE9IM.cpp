@@ -333,6 +333,8 @@ void GeoTest::testDE9IM() {
         ax.rawLine(), bx.getOuter().rawRing(), ax.getMaxSegLen(),
         bx.getOuter().getMaxSegLen(), ax.boundingBox(),
         bx.getOuter().boundingBox(), 0, 0)));
+    TEST(geo::DE9IM(ax, bx), ==, "101F00212");
+    TEST(geo::DE9IM(bx, ax), ==, "1F2001102");
   }
 
   testDE9IMEmpty();
