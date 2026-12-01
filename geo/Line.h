@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <set>
 #include <type_traits>
 #include <vector>
@@ -354,6 +355,41 @@ bool sameLeftX(const LineSegment<T>& a, const LineSegment<T>& b) {
 }
 
 template <typename T>
+bool selfIntersects(const std::vector<XSortedTuple<T>>& events) {
+  std::set<LineSegment<T>> active;
+
+  size_t i = 0;
+
+  while (i < events.size()) {
+    if (!events[i].out()) {
+      auto r = active.insert(events[i].origSeg());
+      if (!r.second) return true;
+
+      auto a = r.first;
+      if (a != active.begin() && selfIntersects(*std::prev(a), *a))
+        return true;
+
+      auto next = std::next(a);
+      if (next != active.end() && selfIntersects(*next, *a)) return true;
+    } else {
+      auto toDel = active.find(events[i].origSeg());
+      if (toDel == active.end()) return true;  // order broken
+
+      auto next = std::next(toDel);
+      if (toDel != active.begin() && next != active.end() &&
+          selfIntersects(*std::prev(toDel), *next))
+        return true;
+
+      active.erase(toDel);
+    }
+
+    i++;
+  }
+
+  return false;
+}
+
+template <typename T>
 class XSortedLine {
  public:
   XSortedLine() {}
@@ -465,6 +501,13 @@ class XSortedLine {
     }
 
     std::sort(_line.begin(), _line.end());
+
+    double l = _len;
+    _len = 0;
+    setLength(l);
+
+    if (!_line.empty() && util::geo::selfIntersects(_line))
+      setFlags(SELF_INTERSECTS);
   }
 
   XSortedLine(const LineSegment<T>& line) {
@@ -492,7 +535,7 @@ class XSortedLine {
     _first = line.first;
     _last = line.second;
     _bbox = getBoundingBox(line);
-    _len = len(line);
+    setLength(len(line));
   }
 
   bool operator==(const XSortedLine<T>& other) const {
@@ -519,8 +562,45 @@ class XSortedLine {
   Box<T> boundingBox() const { return _bbox; }
   void setBoundingBox(const Box<T>& bbox) { _bbox = bbox; }
 
-  double length() const { return _len; }
-  void setLength(double len) { _len = len; }
+  // the two lowest mantissa bits of _len hold the flags
+  double length() const {
+    uint64_t b;
+    std::memcpy(&b, &_len, sizeof(b));
+    b &= ~FLAG_MASK;
+    double l;
+    std::memcpy(&l, &b, sizeof(l));
+    return l;
+  }
+
+  void setLength(double len) {
+    uint64_t l, b;
+    std::memcpy(&l, &len, sizeof(l));
+    std::memcpy(&b, &_len, sizeof(b));
+    b = (l & ~FLAG_MASK) | (b & FLAG_MASK);
+    std::memcpy(&_len, &b, sizeof(b));
+  }
+
+  // raw value of _len, including the flag bits
+  double rawLengthAndFlags() const { return _len; }
+  void setRawLengthAndFlags(double l) { _len = l; }
+
+  bool selfIntersects() const { return flags() & SELF_INTERSECTS; }
+
+  uint8_t flags() const {
+    uint64_t b;
+    std::memcpy(&b, &_len, sizeof(b));
+    return b & FLAG_MASK;
+  }
+
+  void setFlags(uint8_t flags) {
+    uint64_t b;
+    std::memcpy(&b, &_len, sizeof(b));
+    b = (b & ~FLAG_MASK) | (flags & FLAG_MASK);
+    std::memcpy(&_len, &b, sizeof(b));
+  }
+
+  static const uint8_t SELF_INTERSECTS = 2;
+  static const uint64_t FLAG_MASK = 3;
 
  private:
   std::vector<XSortedTuple<T>> _line;
@@ -533,41 +613,6 @@ class XSortedLine {
 
 template <typename T>
 using MultiLine = std::vector<Line<T>>;
-
-template <typename T>
-bool selfIntersects(const std::vector<XSortedTuple<T>>& events) {
-  std::set<LineSegment<T>> active;
-
-  size_t i = 0;
-
-  while (i < events.size()) {
-    if (!events[i].out()) {
-      auto r = active.insert(events[i].origSeg());
-      if (!r.second) return true;
-
-      auto a = r.first;
-      if (a != active.begin() && selfIntersects(*std::prev(a), *a))
-        return true;
-
-      auto next = std::next(a);
-      if (next != active.end() && selfIntersects(*next, *a)) return true;
-    } else {
-      auto toDel = active.find(events[i].origSeg());
-      if (toDel == active.end()) return true;  // order broken
-
-      auto next = std::next(toDel);
-      if (toDel != active.begin() && next != active.end() &&
-          selfIntersects(*std::prev(toDel), *next))
-        return true;
-
-      active.erase(toDel);
-    }
-
-    i++;
-  }
-
-  return false;
-}
 
 }  // namespace geo
 }  // namespace util
