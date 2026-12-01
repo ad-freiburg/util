@@ -480,6 +480,10 @@ class XSortedRing {
 
   size_t size() const { return _ring.size(); }
   bool empty() const { return size() == 0; }
+
+  double rawAreaAndFlags() const { return _area; }
+  void setRawAreaAndFlags(double a) { _area = a; }
+
   bool convex() const { return flags() & CONVEX; }
   bool selfIntersects() const { return flags() & SELF_INTERSECTS; }
 
