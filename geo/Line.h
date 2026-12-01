@@ -9,9 +9,11 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <set>
 #include <type_traits>
 #include <vector>
 
+#include "./Box.h"
 #include "./Point.h"
 #include "util/Misc.h"
 
@@ -34,6 +36,19 @@ struct AngledLineSegment {
   int16_t nextAng;
   bool secondIsBoundary;
 };
+
+template <typename T>
+bool intersects(const LineSegment<T>& ls1, const LineSegment<T>& ls2);
+template <typename T>
+bool contains(const Point<T>& p, const LineSegment<T>& ls);
+
+template <typename T>
+inline bool selfIntersects(const LineSegment<T>& a, const LineSegment<T>& b) {
+  if (a.first == b.first && a.second == b.second) return false;
+  if (a.second == b.first) return contains(b.second, a) || contains(a.first, b);
+  if (b.second == a.first) return contains(a.second, b) || contains(b.first, a);
+  return intersects(a, b);
+}
 
 // _____________________________________________________________________________
 template <typename T>
@@ -518,6 +533,41 @@ class XSortedLine {
 
 template <typename T>
 using MultiLine = std::vector<Line<T>>;
+
+template <typename T>
+bool selfIntersects(const std::vector<XSortedTuple<T>>& events) {
+  std::set<LineSegment<T>> active;
+
+  size_t i = 0;
+
+  while (i < events.size()) {
+    if (!events[i].out()) {
+      auto r = active.insert(events[i].origSeg());
+      if (!r.second) return true;
+
+      auto a = r.first;
+      if (a != active.begin() && selfIntersects(*std::prev(a), *a))
+        return true;
+
+      auto next = std::next(a);
+      if (next != active.end() && selfIntersects(*next, *a)) return true;
+    } else {
+      auto toDel = active.find(events[i].origSeg());
+      if (toDel == active.end()) return true;  // order broken
+
+      auto next = std::next(toDel);
+      if (toDel != active.begin() && next != active.end() &&
+          selfIntersects(*std::prev(toDel), *next))
+        return true;
+
+      active.erase(toDel);
+    }
+
+    i++;
+  }
+
+  return false;
+}
 
 }  // namespace geo
 }  // namespace util

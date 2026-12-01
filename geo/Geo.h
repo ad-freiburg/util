@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <type_traits>
@@ -135,6 +136,36 @@ struct IntersectorLine {
   static uint8_t check(const LineSegment<T>& ls1, int16_t prevLs1Ang, bool,
                        int16_t nextLs1Ang, bool, const LineSegment<T>& ls2,
                        int16_t prevLs2Ang, bool, int16_t nextLs2Ang, bool);
+};
+
+template <typename T>
+class OrderedActiveSet {
+ public:
+  template <typename Check>
+  uint8_t in(const XSortedTuple<T>& e, OrderedActiveSet& other, Check check);
+  template <typename Check>
+  uint8_t out(const XSortedTuple<T>& e, OrderedActiveSet& other, Check check);
+
+ private:
+  std::set<AngledLineSegment<T>> _set;
+};
+
+template <typename T>
+class UnorderedActiveSet {
+ public:
+  template <typename Check>
+  uint8_t in(const XSortedTuple<T>& e, UnorderedActiveSet& other, Check check);
+  template <typename Check>
+  uint8_t out(const XSortedTuple<T>&, UnorderedActiveSet&, Check) {
+    return 0;
+  }
+
+ private:
+  struct Entry {
+    T yLo, yHi, xHi;
+    AngledLineSegment<T> seg;
+  };
+  std::vector<Entry> _segs;
 };
 
 const static double EPSILON = 0.0000001;
@@ -612,7 +643,8 @@ template <typename T>
 bool intersectsNaive(const std::vector<XSortedTuple<T>>& ls1,
                      const std::vector<XSortedTuple<T>>& ls2);
 
-template <typename T, template <typename> class C>
+template <typename T, template <typename> class C,
+          template <typename> class ActiveSet = OrderedActiveSet>
 uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
                          const std::vector<XSortedTuple<T>>& ls2, T maxSegLenA,
                          T maxSegLenB, const Box<T>& boxA, const Box<T>& boxB,

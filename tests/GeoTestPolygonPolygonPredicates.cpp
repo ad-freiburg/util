@@ -1119,4 +1119,16 @@ void GeoTest::testPolygonPolygonPredicates() {
     TEST(geo::intersectsContainsCovers(emptyPolyX, emptyOuterX) == allFalse);
     TEST(geo::intersectsContainsCovers(emptyOuterX, emptyPolyX) == allFalse);
   }
+
+  {
+    // a is self-intersecting, this is a minimal example of
+    // https://github.com/ad-freiburg/qlever/issues/3995
+    XSortedPolygon<int> a(
+        polygonFromWKT<int>("POLYGON((6 0, 4 2, 3 2, 1 1, 2 1, 2 2, 6 0))"));
+    XSortedPolygon<int> b(
+        polygonFromWKT<int>("POLYGON((0 0, 5 0, 5 3, 0 3, 0 0))"));
+
+    TEST(std::get<0>(geo::intersectsContainsCovers(a, b)));
+    TEST(std::get<0>(geo::intersectsContainsCovers(b, a)));
+  }
 }

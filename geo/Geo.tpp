@@ -1953,7 +1953,146 @@ bool intersectsNaive(const std::vector<XSortedTuple<T>>& ls1,
 }
 
 // _____________________________________________________________________________
-template <typename T, template <typename> class C>
+template <typename T>
+template <typename Check>
+uint8_t OrderedActiveSet<T>::in(const XSortedTuple<T>& e,
+                                OrderedActiveSet& other, Check check) {
+  const auto s = e.origSegAng();
+  auto& activeSelf = _set;
+  auto& activeOther = other._set;
+  uint8_t ret = 0;
+
+  auto above = activeOther.lower_bound(s);
+
+  if (above != activeOther.end()) {
+    auto a = above;
+
+    do {
+      auto r = check(s, *a);
+      ret |= r;
+
+      if (!r && a->seg.first.getX() != e.p.getX() &&
+          a->seg.second.getX() != e.p.getX())
+        break;
+
+      a = std::next(a);
+    } while (a != activeOther.end());
+  }
+
+  if (above != activeOther.begin()) {
+    auto aa = std::prev(above);
+    auto a = aa;
+    do {
+      auto r = check(s, *a);
+      ret |= r;
+
+      if ((!r && a->seg.first.getX() != e.p.getX() &&
+           a->seg.second.getX() != e.p.getX()) ||
+          a == activeOther.begin())
+        break;
+      a = std::prev(a);
+    } while (1);
+  }
+
+  activeSelf.insert(s);
+
+  return ret;
+}
+
+// _____________________________________________________________________________
+template <typename T>
+template <typename Check>
+uint8_t OrderedActiveSet<T>::out(const XSortedTuple<T>& e,
+                                 OrderedActiveSet& other, Check check) {
+  const auto s = e.origSegAng();
+  auto& activeSelf = _set;
+  auto& activeOther = other._set;
+  uint8_t ret = 0;
+
+  auto toDel = activeSelf.find(s);
+  if (toDel != activeSelf.end()) {
+    auto above = activeOther.lower_bound(s);
+    auto a = toDel;
+    if (above != activeOther.end() && a != activeSelf.begin()) {
+      auto b = std::prev(a);
+      do {
+        bool found = false;
+        auto aa = above;
+        do {
+          auto r = check(*b, *aa);
+          ret |= r;
+
+          if (!r) break;
+          found = true;
+
+          aa = std::next(aa);
+        } while (aa != activeOther.end());
+
+        if (!found || b == activeSelf.begin()) break;
+        b = std::prev(b);
+      } while (1);
+    }
+
+    toDel++;
+    if (toDel != activeSelf.end() && above != activeOther.begin()) {
+      auto aa = std::prev(above);
+      auto b = toDel;
+      do {
+        auto a = aa;
+        bool found = false;
+        do {
+          auto r = check(*b, *a);
+          ret |= r;
+          if (!r) break;
+          found = true;
+          if (a == activeOther.begin()) break;
+          a = std::prev(a);
+        } while (1);
+        if (!found) break;
+        b = std::next(b);
+      } while (b != activeSelf.end());
+    }
+
+    activeSelf.erase(std::prev(toDel));
+  }
+
+  return ret;
+}
+
+// _____________________________________________________________________________
+template <typename T>
+template <typename Check>
+uint8_t UnorderedActiveSet<T>::in(const XSortedTuple<T>& e,
+                                  UnorderedActiveSet& other, Check check) {
+  auto s = e.origSegAng();
+  auto seg = e.seg();
+  T x = e.p.getX();
+  T yLo = std::min(seg.first.getY(), seg.second.getY());
+  T yHi = std::max(seg.first.getY(), seg.second.getY());
+  T xHi = std::max(seg.first.getX(), seg.second.getX());
+
+  auto& o = other._segs;
+  uint8_t ret = 0;
+
+  for (size_t k = 0; k < o.size();) {
+    if (o[k].xHi < x) {
+      // out of sweep position, drop it by swapping to the back
+      o[k] = o.back();
+      o.pop_back();
+      continue;
+    }
+
+    if (o[k].yHi >= yLo && o[k].yLo <= yHi) ret |= check(s, o[k].seg);
+    k++;
+  }
+
+  _segs.push_back({yLo, yHi, xHi, s});
+  return ret;
+}
+
+// _____________________________________________________________________________
+template <typename T, template <typename> class C,
+          template <typename> class ActiveSet>
 uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
                          const std::vector<XSortedTuple<T>>& ls2, T maxSegLenA,
                          T maxSegLenB, const Box<T>& boxA, const Box<T>& boxB,
@@ -2008,7 +2147,22 @@ uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
 
   uint8_t ret = 0;
 
-  std::set<AngledLineSegment<T>> active1, active2;
+  auto check1 = [](const AngledLineSegment<T>& self,
+                   const AngledLineSegment<T>& other) {
+    return C<T>::check(other.seg, other.prevAng, other.firstIsBoundary,
+                       other.nextAng, other.secondIsBoundary, self.seg,
+                       self.prevAng, self.firstIsBoundary, self.nextAng,
+                       self.secondIsBoundary);
+  };
+  auto check2 = [](const AngledLineSegment<T>& self,
+                   const AngledLineSegment<T>& other) {
+    return C<T>::check(self.seg, self.prevAng, self.firstIsBoundary,
+                       self.nextAng, self.secondIsBoundary, other.seg,
+                       other.prevAng, other.firstIsBoundary, other.nextAng,
+                       other.secondIsBoundary);
+  };
+
+  ActiveSet<T> active1, active2;
 
   while (i < ls1.size() && j < ls2.size()) {
     if (ls1[i].p.getX() < ls2[j].p.getX() ||
@@ -2038,109 +2192,17 @@ uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
         continue;
       }
 
-      if (!ls1[i].out()) {
-        auto above = active2.lower_bound(ls1[i].origSegAng());
-
-        if (above != active2.end()) {
-          auto a = above;
-
-          do {
-            auto r = C<T>::check(
-                a->seg, a->prevAng, a->firstIsBoundary,
-                a->nextAng, a->secondIsBoundary, ls1[i].origSeg(),
-                ls1[i].rawPrevAng(), ls1[i].firstIsBoundary(),
-                ls1[i].rawNextAng(), ls1[i].secondIsBoundary());
-            ret |= r;
-
-            if (!r && a->seg.first.getX() != ls1[i].p.getX() &&
-                a->seg.second.getX() != ls1[i].p.getX())
-              break;
-
-            a = std::next(a);
-          } while (a != active2.end());
-        }
-        if (above != active2.begin()) {
-          auto aa = std::prev(above);
-          auto a = aa;
-          do {
-            auto r =
-                C<T>::check(a->seg, a->prevAng, a->firstIsBoundary, a->nextAng,
-                            a->secondIsBoundary, ls1[i].origSeg(),
-                            ls1[i].rawPrevAng(), ls1[i].firstIsBoundary(),
-                            ls1[i].rawNextAng(), ls1[i].secondIsBoundary());
-            ret |= r;
-
-            if ((!r && a->seg.first.getX() != ls1[i].p.getX() &&
-                 a->seg.second.getX() != ls1[i].p.getX()) ||
-                a == active2.begin())
-              break;
-            a = std::prev(a);
-          } while (1);
-        }
-
-        active1.insert(ls1[i].origSegAng());
-      } else {
-        auto toDel = active1.find(ls1[i].origSegAng());
-        if (toDel != active1.end()) {
-          auto above = active2.lower_bound(ls1[i].origSegAng());
-          auto a = toDel;
-          if (above != active2.end() && a != active1.begin()) {
-            auto b = std::prev(a);
-            do {
-              bool found = false;
-              auto aa = above;
-              do {
-                auto r = C<T>::check(aa->seg, aa->prevAng, aa->firstIsBoundary,
-                                     aa->nextAng, aa->secondIsBoundary, b->seg,
-                                     b->prevAng, b->firstIsBoundary, b->nextAng,
-                                     b->secondIsBoundary);
-                ret |= r;
-
-                if (!r) break;
-                found = true;
-
-                aa = std::next(aa);
-              } while (aa != active2.end());
-
-              if (!found || b == active1.begin()) break;
-              b = std::prev(b);
-            } while (1);
-          }
-
-          toDel++;
-          if (toDel != active1.end() && above != active2.begin()) {
-            auto aa = std::prev(above);
-            auto b = toDel;
-            do {
-              auto a = aa;
-              bool found = false;
-              do {
-                auto r = C<T>::check(a->seg, a->prevAng, a->firstIsBoundary,
-                                     a->nextAng, a->secondIsBoundary, b->seg,
-                                     b->prevAng, b->firstIsBoundary, b->nextAng,
-                                     b->secondIsBoundary);
-                ret |= r;
-                if (!r) break;
-                found = true;
-                if (a == active2.begin()) break;
-                a = std::prev(a);
-              } while (1);
-              if (!found) break;
-              b = std::next(b);
-            } while (b != active1.end());
-          }
-
-          active1.erase(std::prev(toDel));
-        }
-      }
+      if (!ls1[i].out())
+        ret |= active1.in(ls1[i], active2, check1);
+      else
+        ret |= active1.out(ls1[i], active2, check1);
 
       i++;
     } else if (ls2[j].p.getX() < ls1[i].p.getX() ||
                (ls2[j].p.getX() == ls1[i].p.getX() && !ls2[j].out())) {
       // advance ls2
 
-      // we are past ls1, so simply return (active1 is guaranteed to be
-      // empty!)
+      // we are past ls1
       if (ls2[j].p.getX() > ls1.back().p.getX()) break;
 
       // ignore segments out of the X range
@@ -2161,96 +2223,10 @@ uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
         continue;
       }
 
-      if (!ls2[j].out()) {
-        auto above = active1.lower_bound(ls2[j].origSegAng());
-        if (above != active1.end()) {
-          auto a = above;
-          do {
-            auto r = C<T>::check(ls2[j].origSeg(), ls2[j].rawPrevAng(),
-                                 ls2[j].firstIsBoundary(), ls2[j].rawNextAng(),
-                                 ls2[j].secondIsBoundary(), a->seg, a->prevAng,
-                                 a->firstIsBoundary, a->nextAng,
-                                 a->secondIsBoundary);
-            ret |= r;
-            if (!r && a->seg.first.getX() != ls2[j].p.getX() &&
-                a->seg.second.getX() != ls2[j].p.getX())
-              break;
-            a = std::next(a);
-          } while (a != active1.end());
-        }
-
-        if (above != active1.begin()) {
-          auto aa = std::prev(above);
-          auto a = aa;
-          do {
-            auto r = C<T>::check(ls2[j].origSeg(), ls2[j].rawPrevAng(),
-                                 ls2[j].firstIsBoundary(), ls2[j].rawNextAng(),
-                                 ls2[j].secondIsBoundary(), a->seg, a->prevAng,
-                                 a->firstIsBoundary, a->nextAng,
-                                 a->secondIsBoundary);
-            ret |= r;
-            if ((!r && a->seg.first.getX() != ls2[j].p.getX() &&
-                 a->seg.second.getX() != ls2[j].p.getX()) ||
-                a == active1.begin())
-              break;
-            a = std::prev(a);
-          } while (1);
-        }
-
-        active2.insert(ls2[j].origSegAng());
-      } else {
-        auto toDel = active2.find(ls2[j].origSegAng());
-        if (toDel != active2.end()) {
-          auto above = active1.lower_bound(ls2[j].origSegAng());
-          auto a = toDel;
-          if (above != active1.end() && a != active2.begin()) {
-            auto b = std::prev(a);
-            do {
-              auto aa = above;
-              bool found = false;
-              do {
-                auto r = C<T>::check(b->seg, b->prevAng, b->firstIsBoundary,
-                                     b->nextAng, b->secondIsBoundary, aa->seg,
-                                     aa->prevAng, aa->firstIsBoundary,
-                                     aa->nextAng, aa->secondIsBoundary);
-                ret |= r;
-                if (!r) break;
-                found = true;
-
-                aa = std::next(aa);
-              } while (aa != active1.end());
-
-              if (!found || b == active2.begin()) break;
-              b = std::prev(b);
-            } while (1);
-          }
-
-          toDel++;
-          if (toDel != active2.end() && above != active1.begin()) {
-            auto aa = std::prev(above);
-            auto b = toDel;
-            do {
-              auto a = aa;
-              bool found = false;
-              do {
-                auto r = C<T>::check(b->seg, b->prevAng, b->firstIsBoundary,
-                                     b->nextAng, b->secondIsBoundary, a->seg,
-                                     a->prevAng, a->firstIsBoundary, a->nextAng,
-                                     a->secondIsBoundary);
-                ret |= r;
-                if (!r) break;
-                found = true;
-                if (a == active1.begin()) break;
-                a = std::prev(a);
-              } while (1);
-              if (!found) break;
-              b = std::next(b);
-            } while (b != active2.end());
-          }
-
-          active2.erase(std::prev(toDel));
-        }
-      }
+      if (!ls2[j].out())
+        ret |= active2.in(ls2[j], active1, check2);
+      else
+        ret |= active2.out(ls2[j], active1, check2);
 
       j++;
     }
