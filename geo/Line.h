@@ -562,7 +562,6 @@ class XSortedLine {
   Box<T> boundingBox() const { return _bbox; }
   void setBoundingBox(const Box<T>& bbox) { _bbox = bbox; }
 
-  // the two lowest mantissa bits of _len hold the flags
   double length() const {
     uint64_t b;
     std::memcpy(&b, &_len, sizeof(b));

@@ -2241,9 +2241,16 @@ std::tuple<bool, bool, bool, bool, bool, bool, bool, bool> intersectsPoly(
     const std::vector<XSortedTuple<T>>& ls1,
     const std::vector<XSortedTuple<T>>& ls2, T maxSegLenA, T maxSegLenB,
     const Box<T>& boxA, const Box<T>& boxB, size_t* firstRelIn1,
-    size_t* firstRelIn2) {
-  uint8_t ret = intersectsHelper<T, IntersectorPoly>(
-      ls1, ls2, maxSegLenA, maxSegLenB, boxA, boxB, firstRelIn1, firstRelIn2);
+    size_t* firstRelIn2, bool selfIntersecting) {
+
+  uint8_t ret =
+      selfIntersecting
+          ? intersectsHelper<T, IntersectorPoly, UnorderedActiveSet>(
+                ls1, ls2, maxSegLenA, maxSegLenB, boxA, boxB, firstRelIn1,
+                firstRelIn2)
+          : intersectsHelper<T, IntersectorPoly>(ls1, ls2, maxSegLenA,
+                                                 maxSegLenB, boxA, boxB,
+                                                 firstRelIn1, firstRelIn2);
 
   return {(ret >> 0) & 1, (ret >> 1) & 1, (ret >> 2) & 1, (ret >> 3) & 1,
           (ret >> 4) & 1, (ret >> 5) & 1, (ret >> 6) & 1, (ret >> 7) & 1};
@@ -2255,9 +2262,17 @@ std::tuple<bool, bool, bool, bool, bool> intersectsLinePoly(
     const std::vector<XSortedTuple<T>>& ls1,
     const std::vector<XSortedTuple<T>>& ls2, T maxSegLenA, T maxSegLenB,
     const Box<T>& boxA, const Box<T>& boxB, size_t* firstRelIn1,
-    size_t* firstRelIn2) {
-  uint8_t ret = intersectsHelper<T, IntersectorLinePoly>(
-      ls1, ls2, maxSegLenA, maxSegLenB, boxA, boxB, firstRelIn1, firstRelIn2);
+    size_t* firstRelIn2, bool selfIntersecting) {
+  // the ordered active set requires that the segments of each side do not
+  // intersect each other
+  uint8_t ret =
+      selfIntersecting
+          ? intersectsHelper<T, IntersectorLinePoly, UnorderedActiveSet>(
+                ls1, ls2, maxSegLenA, maxSegLenB, boxA, boxB, firstRelIn1,
+                firstRelIn2)
+          : intersectsHelper<T, IntersectorLinePoly>(ls1, ls2, maxSegLenA,
+                                                     maxSegLenB, boxA, boxB,
+                                                     firstRelIn1, firstRelIn2);
 
   return {(ret >> 0) & 1, (ret >> 1) & 1, (ret >> 2) & 1, (ret >> 3) & 1,
           (ret >> 4) & 1};
@@ -2272,9 +2287,16 @@ DE9IMatrix DE9IM(const util::geo::XSortedLine<T>& a,
   if (b.empty()) return MFF1FF0FF2;
   if (a.empty()) return MFFFFFF102;
 
-  uint8_t ret = intersectsHelper<T, IntersectorLine>(
-      a.rawLine(), b.rawLine(), a.getMaxSegLen(), b.getMaxSegLen(),
-      a.boundingBox(), b.boundingBox(), firstRelIn1, firstRelIn2);
+  // the ordered active set requires that the segments of each side do not
+  // intersect each other
+  uint8_t ret =
+      a.selfIntersects() || b.selfIntersects()
+          ? intersectsHelper<T, IntersectorLine, UnorderedActiveSet>(
+                a.rawLine(), b.rawLine(), a.getMaxSegLen(), b.getMaxSegLen(),
+                a.boundingBox(), b.boundingBox(), firstRelIn1, firstRelIn2)
+          : intersectsHelper<T, IntersectorLine>(
+                a.rawLine(), b.rawLine(), a.getMaxSegLen(), b.getMaxSegLen(),
+                a.boundingBox(), b.boundingBox(), firstRelIn1, firstRelIn2);
 
   const bool weakIntersect = ret;
 
@@ -2337,7 +2359,8 @@ std::tuple<bool, bool, bool, bool, bool> intersectsLinePoly(
     T maxSegLenB, size_t* firstRelIn1, size_t* firstRelIn2) {
   return intersectsLinePoly(ls1.rawRing(), ls2.rawRing(), maxSegLenA,
                             maxSegLenB, ls1.boundingBox(), ls2.boundingBox(),
-                            firstRelIn1, firstRelIn2);
+                            firstRelIn1, firstRelIn2,
+                            ls1.selfIntersects() || ls2.selfIntersects());
 }
 
 // _____________________________________________________________________________
@@ -2347,7 +2370,8 @@ std::tuple<bool, bool, bool, bool, bool, bool, bool, bool> intersectsPoly(
     T maxSegLenB, size_t* firstRelIn1, size_t* firstRelIn2) {
   return intersectsPoly(ls1.rawRing(), ls2.rawRing(), maxSegLenA, maxSegLenB,
                         ls1.boundingBox(), ls2.boundingBox(), firstRelIn1,
-                        firstRelIn2);
+                        firstRelIn2,
+                        ls1.selfIntersects() || ls2.selfIntersects());
 }
 
 // _____________________________________________________________________________
@@ -2996,7 +3020,7 @@ std::tuple<bool, bool, bool, bool, bool, bool> intersectsContainsInner(
       util::geo::Box<T>(
           {std::numeric_limits<T>::lowest(), std::numeric_limits<T>::lowest()},
           {std::numeric_limits<T>::max(), std::numeric_limits<T>::max()}),
-      &firstRel1, &firstRel2);
+      &firstRel1, &firstRel2, a.selfIntersects() || b.selfIntersects());
 
   if (std::get<1>(borderInt)) {
     // intersects
@@ -3096,7 +3120,8 @@ DE9IMatrix DE9IM(const util::geo::XSortedLine<T>& a,
 
   auto res = util::geo::intersectsLinePoly(
       a.rawLine(), b.getOuter().rawRing(), a.getMaxSegLen(),
-      b.getOuter().getMaxSegLen(), boxA, boxB, firstRel1, firstRel2);
+      b.getOuter().getMaxSegLen(), boxA, boxB, firstRel1, firstRel2,
+      a.selfIntersects() || b.getOuter().selfIntersects());
 
   uint16_t ib = std::get<3>(res) ? D1 : (std::get<2>(res) ? D0 : F);
 

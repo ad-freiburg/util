@@ -655,14 +655,14 @@ std::tuple<bool, bool, bool, bool, bool, bool, bool, bool> intersectsPoly(
     const std::vector<XSortedTuple<T>>& ls1,
     const std::vector<XSortedTuple<T>>& ls2, T maxSegLenA, T maxSegLenB,
     const Box<T>& boxA, const Box<T>& boxB, size_t* firstRelIn1,
-    size_t* firstRelIn2);
+    size_t* firstRelIn2, bool selfIntersecting = false);
 
 template <typename T>
 std::tuple<bool, bool, bool, bool, bool> intersectsLinePoly(
     const std::vector<XSortedTuple<T>>& ls1,
     const std::vector<XSortedTuple<T>>& ls2, T maxSegLenA, T maxSegLenB,
     const Box<T>& boxA, const Box<T>& boxB, size_t* firstRelIn1,
-    size_t* firstRelIn2);
+    size_t* firstRelIn2, bool selfIntersecting = false);
 
 template <typename T>
 DE9IMatrix DE9IM(const util::geo::XSortedLine<T>& a,
