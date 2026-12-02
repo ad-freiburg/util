@@ -2067,26 +2067,26 @@ uint8_t UnorderedActiveSet<T>::in(const XSortedTuple<T>& e,
   auto s = e.origSegAng();
   auto seg = e.seg();
   T x = e.p.getX();
-  T yLo = std::min(seg.first.getY(), seg.second.getY());
-  T yHi = std::max(seg.first.getY(), seg.second.getY());
-  T xHi = std::max(seg.first.getX(), seg.second.getX());
+  T yl = std::min(seg.first.getY(), seg.second.getY());
+  T yh = std::max(seg.first.getY(), seg.second.getY());
+  T xh = std::max(seg.first.getX(), seg.second.getX());
 
   auto& o = other._segs;
   uint8_t ret = 0;
 
   for (size_t k = 0; k < o.size();) {
-    if (o[k].xHi < x) {
+    if (o[k].xh < x) {
       // out of sweep position, drop it by swapping to the back
       o[k] = o.back();
       o.pop_back();
       continue;
     }
 
-    if (o[k].yHi >= yLo && o[k].yLo <= yHi) ret |= check(s, o[k].seg);
+    if (o[k].yh >= yl && o[k].yl <= yh) ret |= check(s, o[k].seg);
     k++;
   }
 
-  _segs.push_back({yLo, yHi, xHi, s});
+  _segs.push_back({yl, yh, xh, s});
   return ret;
 }
 
@@ -2173,21 +2173,23 @@ uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
       // we are past ls2
       if (ls1[i].p.getX() > ls2.back().p.getX()) break;
 
+      const auto seg = ls1[i].seg();
+
       // ignore segments out of the X range
-      if (ls1[i].seg().second.getX() < boxB.getLowerLeft().getX()) {
+      if (seg.second.getX() < boxB.getLowerLeft().getX()) {
         i++;
         continue;
       }
 
       // ignore segments out of the Y range
-      if (ls1[i].seg().first.getY() < boxB.getLowerLeft().getY() &&
-          ls1[i].seg().second.getY() < boxB.getLowerLeft().getY()) {
+      if (seg.first.getY() < boxB.getLowerLeft().getY() &&
+          seg.second.getY() < boxB.getLowerLeft().getY()) {
         i++;
         continue;
       }
 
-      if (ls1[i].seg().first.getY() > boxB.getUpperRight().getY() &&
-          ls1[i].seg().second.getY() > boxB.getUpperRight().getY()) {
+      if (seg.first.getY() > boxB.getUpperRight().getY() &&
+          seg.second.getY() > boxB.getUpperRight().getY()) {
         i++;
         continue;
       }
@@ -2205,20 +2207,22 @@ uint8_t intersectsHelper(const std::vector<XSortedTuple<T>>& ls1,
       // we are past ls1
       if (ls2[j].p.getX() > ls1.back().p.getX()) break;
 
+      const auto seg = ls2[j].seg();
+
       // ignore segments out of the X range
-      if (ls2[j].seg().second.getX() < boxA.getLowerLeft().getX()) {
+      if (seg.second.getX() < boxA.getLowerLeft().getX()) {
         j++;
         continue;
       }
 
       // ignore segments out of the Y range
-      if (ls2[j].seg().first.getY() < boxA.getLowerLeft().getY() &&
-          ls2[j].seg().second.getY() < boxA.getLowerLeft().getY()) {
+      if (seg.first.getY() < boxA.getLowerLeft().getY() &&
+          seg.second.getY() < boxA.getLowerLeft().getY()) {
         j++;
         continue;
       }
-      if (ls2[j].seg().first.getY() > boxA.getUpperRight().getY() &&
-          ls2[j].seg().second.getY() > boxA.getUpperRight().getY()) {
+      if (seg.first.getY() > boxA.getUpperRight().getY() &&
+          seg.second.getY() > boxA.getUpperRight().getY()) {
         j++;
         continue;
       }

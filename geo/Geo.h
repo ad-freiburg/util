@@ -162,7 +162,7 @@ class UnorderedActiveSet {
 
  private:
   struct Entry {
-    T yLo, yHi, xHi;
+    T yl, yh, xh;
     AngledLineSegment<T> seg;
   };
   std::vector<Entry> _segs;
