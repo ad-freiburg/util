@@ -1202,4 +1202,31 @@ void GeoTest::testLineLinePredicates() {
     TEST(geo::DE9IM(a, b), ==, "0F1FF0102");
     TEST(geo::DE9IM(b, a), ==, "0F1FF0102");
   }
+
+  {
+    // a self-intersects in (4 4)
+    XSortedLine<int> a(
+        lineFromWKT<int>("LINESTRING(0 0, 4 4, 8 8, 8 0, 4 4, 0 8)"));
+    XSortedLine<int> b(lineFromWKT<int>("LINESTRING(-1 2, 9 2)"));
+
+    TEST(a.selfIntersects());
+    TEST(!b.selfIntersects());
+    TEST(std::get<0>(geo::intersectsCovers(a, b)));
+    TEST(std::get<0>(geo::intersectsCovers(b, a)));
+    TEST(geo::DE9IM(a, b), ==, "0F1FF0102");
+    TEST(geo::DE9IM(b, a), ==, "0F1FF0102");
+  }
+
+  {
+    // a self-intersects by repeating a segment
+    XSortedLine<int> a(lineFromWKT<int>("LINESTRING(0 0, 4 0, 4 4, 0 0, 4 0)"));
+    XSortedLine<int> b(lineFromWKT<int>("LINESTRING(2 -2, 2 6)"));
+
+    TEST(a.selfIntersects());
+    TEST(!b.selfIntersects());
+    TEST(std::get<0>(geo::intersectsCovers(a, b)));
+    TEST(std::get<0>(geo::intersectsCovers(b, a)));
+    TEST(geo::DE9IM(a, b), ==, "0F1FF0102");
+    TEST(geo::DE9IM(b, a), ==, "0F1FF0102");
+  }
 }
