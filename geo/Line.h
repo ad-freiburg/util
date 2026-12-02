@@ -42,6 +42,8 @@ template <typename T>
 bool intersects(const LineSegment<T>& ls1, const LineSegment<T>& ls2);
 template <typename T>
 bool contains(const Point<T>& p, const LineSegment<T>& ls);
+template <typename T>
+bool overlaps(const LineSegment<T>& a, const LineSegment<T>& b);
 
 template <typename T>
 inline bool selfIntersects(const LineSegment<T>& a, const LineSegment<T>& b) {
@@ -221,10 +223,11 @@ UTIL_GEO_XSORTEDTUPLE_NO_PADDING(double)
 #undef UTIL_GEO_XSORTEDTUPLE_NO_PADDING
 
 #if __cplusplus >= 201703L
-// for integer types: no padding bits at all 
-#define UTIL_GEO_XSORTEDTUPLE_UNIQUE_REPR(T)                               \
-  static_assert(std::has_unique_object_representations<XSortedTuple<T>>::value, \
-                "XSortedTuple<" #T "> must not contain padding");
+// for integer types: no padding bits at all
+#define UTIL_GEO_XSORTEDTUPLE_UNIQUE_REPR(T)                          \
+  static_assert(                                                      \
+      std::has_unique_object_representations<XSortedTuple<T>>::value, \
+      "XSortedTuple<" #T "> must not contain padding");
 UTIL_GEO_XSORTEDTUPLE_UNIQUE_REPR(int8_t)
 UTIL_GEO_XSORTEDTUPLE_UNIQUE_REPR(int16_t)
 UTIL_GEO_XSORTEDTUPLE_UNIQUE_REPR(int32_t)
@@ -355,7 +358,27 @@ bool sameLeftX(const LineSegment<T>& a, const LineSegment<T>& b) {
 }
 
 template <typename T>
+bool selfIntersectsNaive(const std::vector<XSortedTuple<T>>& events) {
+  for (size_t i = 0; i < events.size(); i++) {
+    if (events[i].out()) continue;
+    const auto a = events[i].origSeg();
+
+    for (size_t j = i + 1; j < events.size(); j++) {
+      if (events[j].out()) continue;
+      const auto b = events[j].origSeg();
+
+      if (!intersects(getBoundingBox(a), getBoundingBox(b))) continue;
+      if (selfIntersects(a, b) || overlaps(a, b)) return true;
+    }
+  }
+
+  return false;
+}
+
+template <typename T>
 bool selfIntersects(const std::vector<XSortedTuple<T>>& events) {
+  if (events.size() <= 2 * 12) return selfIntersectsNaive(events);
+
   std::set<LineSegment<T>> active;
 
   size_t i = 0;
@@ -366,8 +389,7 @@ bool selfIntersects(const std::vector<XSortedTuple<T>>& events) {
       if (!r.second) return true;
 
       auto a = r.first;
-      if (a != active.begin() && selfIntersects(*std::prev(a), *a))
-        return true;
+      if (a != active.begin() && selfIntersects(*std::prev(a), *a)) return true;
 
       auto next = std::next(a);
       if (next != active.end() && selfIntersects(*next, *a)) return true;
@@ -405,6 +427,9 @@ class XSortedLine {
     double lastNextAng = 0;
     bool haveLastDir = false;
     double lastDir = 0;
+    double cumAng = 0;
+    double minAng = 0;
+    double maxAng = 0;
 
     _line.reserve(2 * line.size());
     _bbox = extendBox(line[0], _bbox);
@@ -461,6 +486,18 @@ class XSortedLine {
         nextAng = util::geo::angBetween(line[i], line[next]);
         haveLastNextAng = true;
         lastNextAng = nextAng;
+
+        if (open) {
+          double dir = haveLastDir
+                           ? lastDir
+                           : util::geo::angBetween(line[i - 1], line[i]);
+          double t = nextAng - dir;
+          if (t > M_PI) t -= 2 * M_PI;
+          if (t <= -M_PI) t += 2 * M_PI;
+          cumAng += t;
+          minAng = std::min(minAng, cumAng);
+          maxAng = std::max(maxAng, cumAng);
+        }
       }
 
       if (line[i - 1].getX() < line[i].getX()) {
@@ -506,7 +543,8 @@ class XSortedLine {
     _len = 0;
     setLength(l);
 
-    if (!_line.empty() && util::geo::selfIntersects(_line))
+    if (!_line.empty() && (!open || maxAng - minAng >= M_PI - 0.000001) &&
+        util::geo::selfIntersects(_line))
       setFlags(SELF_INTERSECTS);
   }
 

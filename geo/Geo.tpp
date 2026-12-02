@@ -973,6 +973,26 @@ bool contains(const LineSegment<T>& a, const LineSegment<T>& b) {
 
 // _____________________________________________________________________________
 template <typename T>
+bool overlaps(const LineSegment<T>& a, const LineSegment<T>& b) {
+  if (fabs(crossProd(b.first, a)) >= EPSILON ||
+      fabs(crossProd(b.second, a)) >= EPSILON)
+    return false;
+
+  bool af = contains(a.first, b);
+  bool as = contains(a.second, b);
+  bool bf = contains(b.first, a);
+  bool bs = contains(b.second, a);
+
+  return (af && as && !(a.first == a.second)) ||
+         (bf && bs && !(b.first == b.second)) ||
+         (af && bf && !(a.first == b.first)) ||
+         (af && bs && !(a.first == b.second)) ||
+         (as && bf && !(a.second == b.first)) ||
+         (as && bs && !(a.second == b.second));
+}
+
+// _____________________________________________________________________________
+template <typename T>
 bool contains(const Point<T>& p, const Line<T>& l) {
   if (p.empty()) return false;
   // check if point p lies in line l
