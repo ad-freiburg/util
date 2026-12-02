@@ -293,5 +293,49 @@ void GeoTest::testDE9IM() {
     TEST(de9im, ==, "101FF0FF2");
   }
 
+  {
+    auto a = lineFromWKT<int>("LINESTRING(-4 -1,1 -3,6 -3,6 5)");
+    auto b = lineFromWKT<int>("LINESTRING(-2 -3,8 -5,2 3,6 0)");
+    XSortedLine<int> ax(a);
+    XSortedLine<int> bx(b);
+
+    TEST(geo::DE9IM(ax, bx), ==, "001FF0102");
+    TEST(geo::DE9IM(bx, ax), ==, "0F10F0102");
+  }
+
+  {
+    auto a = lineFromWKT<int>("LINESTRING(0 -4,1 -3,2 0,3 0)");
+    auto b = lineFromWKT<int>("LINESTRING(0 4,1 -5,2 1,9 -6)");
+    XSortedLine<int> ax(a);
+    XSortedLine<int> bx(b);
+
+    TEST(geo::DE9IM(ax, bx), ==, "0F10F0102");
+    TEST(geo::DE9IM(bx, ax), ==, "001FF0102");
+  }
+
+  {
+    auto a = lineFromWKT<int>("LINESTRING(-1 1,4 -4,-6 3)");
+    auto b = lineFromWKT<int>("LINESTRING(-2 -5,-1 0,1 -1)");
+    XSortedLine<int> ax(a);
+    XSortedLine<int> bx(b);
+
+    TEST(geo::DE9IM(ax, bx), ==, "001FF0102");
+    TEST(geo::DE9IM(bx, ax), ==, "0F10F0102");
+  }
+
+  {
+    auto a = lineFromWKT<int>("LINESTRING(1 -1,-2 -6,0 -2,1 0)");
+    auto b = polygonFromWKT<int>("POLYGON((-2 -3,8 -2,8 4,7 3,-2 -3))");
+    XSortedLine<int> ax(a);
+    XSortedPolygon<int> bx(b);
+
+    TEST(std::get<4>(geo::intersectsLinePoly(
+        ax.rawLine(), bx.getOuter().rawRing(), ax.getMaxSegLen(),
+        bx.getOuter().getMaxSegLen(), ax.boundingBox(),
+        bx.getOuter().boundingBox(), 0, 0)));
+    TEST(geo::DE9IM(ax, bx), ==, "101F00212");
+    TEST(geo::DE9IM(bx, ax), ==, "1F2001102");
+  }
+
   testDE9IMEmpty();
 }

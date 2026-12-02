@@ -5,6 +5,8 @@
 #ifndef UTIL_GEO_POLYGON_H_
 #define UTIL_GEO_POLYGON_H_
 
+#include <cstdint>
+#include <cstring>
 #include <utility>
 #include <vector>
 
@@ -156,7 +158,8 @@ class XSortedRing {
   XSortedRing(const Box<T>& box) : _ring(8), _bbox(box) {
     _maxSegLen =
         boundedAbsDiff(box.getUpperRight().getX(), box.getLowerLeft().getX());
-    _area = util::geo::area(box);
+    setArea(util::geo::area(box));
+    setFlags(CONVEX);
 
     _ring[0] = {box.getUpperLeft(),
                 {box.getUpperLeft(), box.getUpperRight()},
@@ -212,12 +215,17 @@ class XSortedRing {
 
   // area must be ringArea(ring)
   XSortedRing(const Ring<T>& ring, double area) {
-    _area = area;
+    setArea(area);
     _ring.reserve(2 * ring.size());
 
     bool haveLastNext = false;
     double lastNextAng = 0;
     double lastNextY = 0;
+
+    bool convex = true;
+    int turn = 0;
+    int firstDx = 0, lastDx = 0, changesX = 0;
+    int firstDy = 0, lastDy = 0, changesY = 0;
 
     for (size_t i = 1; i < ring.size(); i++) {
       if (ring[i - 1].getX() == ring[i].getX() &&
@@ -268,6 +276,26 @@ class XSortedRing {
       nextAng = nextAngle(ring[i - 1], ring[i], ring[next], &lastNextY);
       lastNextAng = nextAng;
       haveLastNext = true;
+
+      int t = (lastNextY > 0) - (lastNextY < 0);
+      // reversal (180 degree turn) or turn in the other direction
+      if ((!t && nextAng != 0) || (t && turn && t != turn)) convex = false;
+      if (t) turn = t;
+
+      int dx = (ring[i].getX() > ring[i - 1].getX()) -
+               (ring[i].getX() < ring[i - 1].getX());
+      int dy = (ring[i].getY() > ring[i - 1].getY()) -
+               (ring[i].getY() < ring[i - 1].getY());
+      if (dx) {
+        if (!firstDx) firstDx = dx;
+        if (lastDx && dx != lastDx) changesX++;
+        lastDx = dx;
+      }
+      if (dy) {
+        if (!firstDy) firstDy = dy;
+        if (lastDy && dy != lastDy) changesY++;
+        lastDy = dy;
+      }
 
       if (ring[i - 1].getX() < ring[i].getX()) {
         _ring.push_back({ring[i - 1],
@@ -338,6 +366,27 @@ class XSortedRing {
            ring[next].getY() * 1.0 -
                (ring[0].getY() * 1.0 - ring[i - 1].getY() * 1.0)});
 
+      double y;
+      double ang = nextAngle(ring[i - 1], ring[0], ring[next], &y);
+      int t = (y > 0) - (y < 0);
+      if ((!t && ang != 0) || (t && turn && t != turn)) convex = false;
+      if (t) turn = t;
+
+      int dx = (ring[0].getX() > ring[i - 1].getX()) -
+               (ring[0].getX() < ring[i - 1].getX());
+      int dy = (ring[0].getY() > ring[i - 1].getY()) -
+               (ring[0].getY() < ring[i - 1].getY());
+      if (dx) {
+        if (!firstDx) firstDx = dx;
+        if (lastDx && dx != lastDx) changesX++;
+        lastDx = dx;
+      }
+      if (dy) {
+        if (!firstDy) firstDy = dy;
+        if (lastDy && dy != lastDy) changesY++;
+        lastDy = dy;
+      }
+
       if (ring[i - 1].getX() < ring[0].getX()) {
         _ring.push_back({ring[i - 1],
                          {ring[i - 1], ring[0]},
@@ -360,6 +409,18 @@ class XSortedRing {
     }
 
     std::sort(_ring.begin(), _ring.end());
+
+    if (_ring.empty()) return;
+
+    if (firstDx && firstDx != lastDx) changesX++;
+    if (firstDy && firstDy != lastDy) changesY++;
+    convex = convex && turn != 0 && changesX <= 2 && changesY <= 2;
+
+    if (convex) {
+      setFlags(CONVEX);
+    } else if (this->area() == 0 || util::geo::selfIntersects(_ring)) {
+      setFlags(SELF_INTERSECTS);
+    }
   }
 
   static double nextAngle(const Point<T>& a, const Point<T>& b,
@@ -399,10 +460,49 @@ class XSortedRing {
   std::vector<XSortedTuple<T>>& rawRing() { return _ring; }
   Box<T> boundingBox() const { return _bbox; }
   void setBoundingBox(const Box<T>& bbox) { _bbox = bbox; }
-  double area() const { return _area; }
-  void setArea(double area) { _area = area; }
+
+  double area() const {
+    uint64_t b;
+    std::memcpy(&b, &_area, sizeof(b));
+    b &= ~FLAG_MASK;
+    double a;
+    std::memcpy(&a, &b, sizeof(a));
+    return a;
+  }
+
+  void setArea(double area) {
+    uint64_t a, b;
+    std::memcpy(&a, &area, sizeof(a));
+    std::memcpy(&b, &_area, sizeof(b));
+    b = (a & ~FLAG_MASK) | (b & FLAG_MASK);
+    std::memcpy(&_area, &b, sizeof(b));
+  }
+
   size_t size() const { return _ring.size(); }
   bool empty() const { return size() == 0; }
+
+  double rawAreaAndFlags() const { return _area; }
+  void setRawAreaAndFlags(double a) { _area = a; }
+
+  bool convex() const { return flags() & CONVEX; }
+  bool selfIntersects() const { return flags() & SELF_INTERSECTS; }
+
+  uint8_t flags() const {
+    uint64_t b;
+    std::memcpy(&b, &_area, sizeof(b));
+    return b & FLAG_MASK;
+  }
+
+  void setFlags(uint8_t flags) {
+    uint64_t b;
+    std::memcpy(&b, &_area, sizeof(b));
+    b = (b & ~FLAG_MASK) | (flags & FLAG_MASK);
+    std::memcpy(&_area, &b, sizeof(b));
+  }
+
+  static const uint8_t CONVEX = 1;
+  static const uint8_t SELF_INTERSECTS = 2;
+  static const uint64_t FLAG_MASK = 3;
 
  private:
   std::vector<XSortedTuple<T>> _ring;
