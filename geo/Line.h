@@ -9,9 +9,12 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
+#include <set>
 #include <type_traits>
 #include <vector>
 
+#include "./Box.h"
 #include "./Point.h"
 #include "util/Misc.h"
 
@@ -34,6 +37,21 @@ struct AngledLineSegment {
   int16_t nextAng;
   bool secondIsBoundary;
 };
+
+template <typename T>
+bool intersects(const LineSegment<T>& ls1, const LineSegment<T>& ls2);
+template <typename T>
+bool contains(const Point<T>& p, const LineSegment<T>& ls);
+template <typename T>
+bool overlaps(const LineSegment<T>& a, const LineSegment<T>& b);
+
+template <typename T>
+inline bool selfIntersects(const LineSegment<T>& a, const LineSegment<T>& b) {
+  if (a.first == b.first && a.second == b.second) return false;
+  if (a.second == b.first) return contains(b.second, a) || contains(a.first, b);
+  if (b.second == a.first) return contains(a.second, b) || contains(b.first, a);
+  return intersects(a, b);
+}
 
 // _____________________________________________________________________________
 template <typename T>
@@ -205,10 +223,11 @@ UTIL_GEO_XSORTEDTUPLE_NO_PADDING(double)
 #undef UTIL_GEO_XSORTEDTUPLE_NO_PADDING
 
 #if __cplusplus >= 201703L
-// for integer types: no padding bits at all 
-#define UTIL_GEO_XSORTEDTUPLE_UNIQUE_REPR(T)                               \
-  static_assert(std::has_unique_object_representations<XSortedTuple<T>>::value, \
-                "XSortedTuple<" #T "> must not contain padding");
+// for integer types: no padding bits at all
+#define UTIL_GEO_XSORTEDTUPLE_UNIQUE_REPR(T)                          \
+  static_assert(                                                      \
+      std::has_unique_object_representations<XSortedTuple<T>>::value, \
+      "XSortedTuple<" #T "> must not contain padding");
 UTIL_GEO_XSORTEDTUPLE_UNIQUE_REPR(int8_t)
 UTIL_GEO_XSORTEDTUPLE_UNIQUE_REPR(int16_t)
 UTIL_GEO_XSORTEDTUPLE_UNIQUE_REPR(int32_t)
@@ -339,6 +358,60 @@ bool sameLeftX(const LineSegment<T>& a, const LineSegment<T>& b) {
 }
 
 template <typename T>
+bool selfIntersectsNaive(const std::vector<XSortedTuple<T>>& events) {
+  for (size_t i = 0; i < events.size(); i++) {
+    if (events[i].out()) continue;
+    const auto a = events[i].origSeg();
+
+    for (size_t j = i + 1; j < events.size(); j++) {
+      if (events[j].out()) continue;
+      const auto b = events[j].origSeg();
+
+      if (!intersects(getBoundingBox(a), getBoundingBox(b))) continue;
+      if (selfIntersects(a, b) || overlaps(a, b)) return true;
+    }
+  }
+
+  return false;
+}
+
+template <typename T>
+bool selfIntersects(const std::vector<XSortedTuple<T>>& events) {
+  if (events.size() <= 2 * 12) return selfIntersectsNaive(events);
+
+  std::set<LineSegment<T>> active;
+
+  size_t i = 0;
+
+  while (i < events.size()) {
+    if (!events[i].out()) {
+      auto r = active.insert(events[i].origSeg());
+      if (!r.second) return true;
+
+      auto a = r.first;
+      if (a != active.begin() && selfIntersects(*std::prev(a), *a)) return true;
+
+      auto next = std::next(a);
+      if (next != active.end() && selfIntersects(*next, *a)) return true;
+    } else {
+      auto toDel = active.find(events[i].origSeg());
+      if (toDel == active.end()) return true;  // order broken
+
+      auto next = std::next(toDel);
+      if (toDel != active.begin() && next != active.end() &&
+          selfIntersects(*std::prev(toDel), *next))
+        return true;
+
+      active.erase(toDel);
+    }
+
+    i++;
+  }
+
+  return false;
+}
+
+template <typename T>
 class XSortedLine {
  public:
   XSortedLine() {}
@@ -354,6 +427,9 @@ class XSortedLine {
     double lastNextAng = 0;
     bool haveLastDir = false;
     double lastDir = 0;
+    double cumAng = 0;
+    double minAng = 0;
+    double maxAng = 0;
 
     _line.reserve(2 * line.size());
     _bbox = extendBox(line[0], _bbox);
@@ -410,6 +486,18 @@ class XSortedLine {
         nextAng = util::geo::angBetween(line[i], line[next]);
         haveLastNextAng = true;
         lastNextAng = nextAng;
+
+        if (open) {
+          double dir = haveLastDir
+                           ? lastDir
+                           : util::geo::angBetween(line[i - 1], line[i]);
+          double t = nextAng - dir;
+          if (t > M_PI) t -= 2 * M_PI;
+          if (t <= -M_PI) t += 2 * M_PI;
+          cumAng += t;
+          minAng = std::min(minAng, cumAng);
+          maxAng = std::max(maxAng, cumAng);
+        }
       }
 
       if (line[i - 1].getX() < line[i].getX()) {
@@ -450,6 +538,14 @@ class XSortedLine {
     }
 
     std::sort(_line.begin(), _line.end());
+
+    double l = _len;
+    _len = 0;
+    setLength(l);
+
+    if (!_line.empty() && (!open || maxAng - minAng >= M_PI - 0.000001) &&
+        util::geo::selfIntersects(_line))
+      setFlags(SELF_INTERSECTS);
   }
 
   XSortedLine(const LineSegment<T>& line) {
@@ -477,7 +573,7 @@ class XSortedLine {
     _first = line.first;
     _last = line.second;
     _bbox = getBoundingBox(line);
-    _len = len(line);
+    setLength(len(line));
   }
 
   bool operator==(const XSortedLine<T>& other) const {
@@ -504,8 +600,44 @@ class XSortedLine {
   Box<T> boundingBox() const { return _bbox; }
   void setBoundingBox(const Box<T>& bbox) { _bbox = bbox; }
 
-  double length() const { return _len; }
-  void setLength(double len) { _len = len; }
+  double length() const {
+    uint64_t b;
+    std::memcpy(&b, &_len, sizeof(b));
+    b &= ~FLAG_MASK;
+    double l;
+    std::memcpy(&l, &b, sizeof(l));
+    return l;
+  }
+
+  void setLength(double len) {
+    uint64_t l, b;
+    std::memcpy(&l, &len, sizeof(l));
+    std::memcpy(&b, &_len, sizeof(b));
+    b = (l & ~FLAG_MASK) | (b & FLAG_MASK);
+    std::memcpy(&_len, &b, sizeof(b));
+  }
+
+  // raw value of _len, including the flag bits
+  double rawLengthAndFlags() const { return _len; }
+  void setRawLengthAndFlags(double l) { _len = l; }
+
+  bool selfIntersects() const { return flags() & SELF_INTERSECTS; }
+
+  uint8_t flags() const {
+    uint64_t b;
+    std::memcpy(&b, &_len, sizeof(b));
+    return b & FLAG_MASK;
+  }
+
+  void setFlags(uint8_t flags) {
+    uint64_t b;
+    std::memcpy(&b, &_len, sizeof(b));
+    b = (b & ~FLAG_MASK) | (flags & FLAG_MASK);
+    std::memcpy(&_len, &b, sizeof(b));
+  }
+
+  static const uint8_t SELF_INTERSECTS = 2;
+  static const uint64_t FLAG_MASK = 3;
 
  private:
   std::vector<XSortedTuple<T>> _line;

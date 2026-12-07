@@ -491,4 +491,17 @@ void GeoTest::testLinePolygonPredicates() {
     TEST(geo::intersectsContainsCovers(emptyLineX, emptyPolyX) == allFalse);
     TEST(geo::intersectsContainsCovers(emptyLineX, emptyOuterX) == allFalse);
   }
+
+  {
+    // a is self-intersecting
+    XSortedLine<int> a(
+        lineFromWKT<int>("LINESTRING(6 -8, -9 -7, -8 -10, 9 9)"));
+    XSortedPolygon<int> b(
+        polygonFromWKT<int>("POLYGON((4 6, 4 2, 15 -8, 13 6, 4 6))"));
+
+    TEST(std::get<0>(geo::intersectsContainsCovers(a, b)));
+    TEST(geo::DE9IM(b, a).intersects());
+    TEST(geo::DE9IM(a, b), ==, "101FF0212");
+    TEST(geo::DE9IM(b, a), ==, "1F20F1102");
+  }
 }
