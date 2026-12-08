@@ -209,6 +209,12 @@ struct XSortedTuple {
   }
 
   bool out() const { return vals & 1; }
+
+  bool isMyIn(const XSortedTuple<T>& in) const {
+    return out() && !in.out() && in.p == other && in.other == p &&
+           in.outAngle == outAngle && in.inAngle == inAngle &&
+           (in.vals ^ 3) == vals;
+  }
 };
 
 #define UTIL_GEO_XSORTEDTUPLE_NO_PADDING(T)                   \
