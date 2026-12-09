@@ -76,6 +76,11 @@ void Grid<V, G, T>::add(G<T> geom, V val) {
 // _____________________________________________________________________________
 template <typename V, template <typename> class G, typename T>
 void Grid<V, G, T>::add(size_t x, size_t y, V val) {
+  if (!_hasValIdx && _removed.erase(val)) {
+    for (size_t i = 0; i < _xWidth; i++) {
+      for (size_t j = 0; j < _yHeight; j++) _grid[i][j].erase(val);
+    }
+  }
   _grid[x][y].insert(val);
   if (_hasValIdx) _index[val].insert(std::pair<size_t, size_t>(x, y));
 }

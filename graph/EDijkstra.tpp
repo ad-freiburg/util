@@ -406,7 +406,6 @@ void EDijkstra::relaxInitNoResEdgs(
 
       const C& h = heurFunc(edge, to);
       if (costFunc.inf() <= h) continue;
-      newC = cur.d + newC;
       const C& newH = newC + h;
       if (newH < newC) continue;  // cost overflow!
 
@@ -461,7 +460,6 @@ void EDijkstra::relaxInit(RouteEdgeInit<N, E, C>& cur,
 
       const C& h = heurFunc(edge, to);
       if (costFunc.inf() <= h) continue;
-      newC = cur.d + newC;
       const C& newH = newC + h;
       if (newH < newC) continue;  // cost overflow!
 
