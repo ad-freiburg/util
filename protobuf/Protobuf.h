@@ -5,10 +5,6 @@
 #ifndef UTIL_PROTOBUF_PROTOBUF_H_
 #define UTIL_PROTOBUF_PROTOBUF_H_
 
-#include <arpa/inet.h>
-#include <fcntl.h>
-#include <unistd.h>
-
 #include <cstdint>
 #include <cstring>
 #include <ostream>
@@ -25,6 +21,10 @@ enum VarType : uint8_t {
   S = 2,
   I = 5,
 };
+
+typedef std::pair<VarType, uint32_t> TypeId;
+
+const uint32_t MAX_FLD_NUM = (1u << 29) - 1;
 
 // _____________________________________________________________________________
 inline uint64_t parseVarUInt(unsigned char*& c,
@@ -50,11 +50,13 @@ inline int64_t parseVarInt(unsigned char*& c,
 }
 
 // _____________________________________________________________________________
-inline std::pair<VarType, uint8_t> nextTypeAndId(
-    unsigned char*& c, const unsigned char* end = nullptr) {
+inline TypeId nextTypeAndId(unsigned char*& c,
+                            const unsigned char* end = nullptr) {
   uint64_t varInt = parseVarUInt(c, end);
-  auto type = VarType(((unsigned char)(varInt << 5) >> 5));
-  return {type, (varInt << 1) >> 4};
+  auto type = VarType(varInt & 7);
+  uint64_t fieldNum = varInt >> 3;
+  if (fieldNum > MAX_FLD_NUM) throw std::runtime_error("invalid field number");
+  return {type, static_cast<uint32_t>(fieldNum)};
 }
 
 // _____________________________________________________________________________
@@ -64,10 +66,9 @@ inline uint32_t parseFixedUInt32(unsigned char*& c,
     throw std::runtime_error("truncated fixed32");
   }
   // manual assembly to ensure correct endianess
-  uint32_t ret = (static_cast<uint32_t>(c[0])) |
-                 (static_cast<uint32_t>(c[1]) << 8) |
-                 (static_cast<uint32_t>(c[2]) << 16) |
-                 (static_cast<uint32_t>(c[3]) << 24);
+  uint32_t ret =
+      (static_cast<uint32_t>(c[0])) | (static_cast<uint32_t>(c[1]) << 8) |
+      (static_cast<uint32_t>(c[2]) << 16) | (static_cast<uint32_t>(c[3]) << 24);
   c += 4;
   return ret;
 }
@@ -79,14 +80,13 @@ inline uint64_t parseFixedUInt64(unsigned char*& c,
     throw std::runtime_error("truncated fixed64");
   }
   // manual assembly to ensure correct endianess
-  uint64_t ret = (static_cast<uint64_t>(c[0])) |
-                 (static_cast<uint64_t>(c[1]) << 8) |
-                 (static_cast<uint64_t>(c[2]) << 16) |
-                 (static_cast<uint64_t>(c[3]) << 24) |
-                 (static_cast<uint64_t>(c[4]) << 32) |
-                 (static_cast<uint64_t>(c[5]) << 40) |
-                 (static_cast<uint64_t>(c[6]) << 48) |
-                 (static_cast<uint64_t>(c[7]) << 56);
+  uint64_t ret =
+      (static_cast<uint64_t>(c[0])) | (static_cast<uint64_t>(c[1]) << 8) |
+      (static_cast<uint64_t>(c[2]) << 16) |
+      (static_cast<uint64_t>(c[3]) << 24) |
+      (static_cast<uint64_t>(c[4]) << 32) |
+      (static_cast<uint64_t>(c[5]) << 40) |
+      (static_cast<uint64_t>(c[6]) << 48) | (static_cast<uint64_t>(c[7]) << 56);
   c += 8;
   return ret;
 }
@@ -94,19 +94,17 @@ inline uint64_t parseFixedUInt64(unsigned char*& c,
 // _____________________________________________________________________________
 inline int32_t parseFixedInt32(unsigned char*& c,
                                const unsigned char* end = nullptr) {
-  uint32_t i = parseFixedUInt32(c, end);
-  return (i >> 1) ^ (-(i & 1));
+  return static_cast<int32_t>(parseFixedUInt32(c, end));
 }
 
 // _____________________________________________________________________________
 inline int64_t parseFixedInt64(unsigned char*& c,
                                const unsigned char* end = nullptr) {
-  uint64_t i = parseFixedUInt64(c, end);
-  return (i >> 1) ^ (-(i & 1));
+  return static_cast<int64_t>(parseFixedUInt64(c, end));
 }
 
 // _____________________________________________________________________________
-inline uint64_t parseUInt(std::pair<VarType, uint8_t> typeId, unsigned char*& c,
+inline uint64_t parseUInt(TypeId typeId, unsigned char*& c,
                           const unsigned char* end = nullptr) {
   if (typeId.first == VarType::I) return parseFixedUInt32(c, end);
   if (typeId.first == VarType::D) return parseFixedUInt64(c, end);
@@ -115,7 +113,7 @@ inline uint64_t parseUInt(std::pair<VarType, uint8_t> typeId, unsigned char*& c,
 }
 
 // _____________________________________________________________________________
-inline int64_t parseInt(std::pair<VarType, uint8_t> typeId, unsigned char*& c,
+inline int64_t parseInt(TypeId typeId, unsigned char*& c,
                         const unsigned char* end = nullptr) {
   if (typeId.first == VarType::I) return parseFixedInt32(c, end);
   if (typeId.first == VarType::D) return parseFixedInt64(c, end);
@@ -190,7 +188,8 @@ inline void writeVarInt(int64_t val, unsigned char*& c) {
 // _____________________________________________________________________________
 inline void writeVarInt(int64_t val, std::ostream& out) {
   writeVarUInt(
-      (static_cast<uint64_t>(val) << 1) ^ static_cast<uint64_t>(val >> 63), out);
+      (static_cast<uint64_t>(val) << 1) ^ static_cast<uint64_t>(val >> 63),
+      out);
 }
 
 // _____________________________________________________________________________
@@ -213,8 +212,7 @@ inline void writeBuf(const unsigned char* src, size_t s, unsigned char*& c) {
 }
 
 // _____________________________________________________________________________
-inline void writeTypeAndId(const std::pair<VarType, uint8_t>& typeId,
-                           unsigned char*& c) {
+inline void writeTypeAndId(const TypeId& typeId, unsigned char*& c) {
   uint64_t byte = 0;
   // set type
   byte |= typeId.first;
@@ -225,7 +223,7 @@ inline void writeTypeAndId(const std::pair<VarType, uint8_t>& typeId,
 }
 
 // _____________________________________________________________________________
-inline void writeTypeAndId(const std::pair<VarType, uint8_t>& typeId, std::ostream& out) {
+inline void writeTypeAndId(const TypeId& typeId, std::ostream& out) {
   uint64_t byte = 0;
   // set type
   byte |= typeId.first;
