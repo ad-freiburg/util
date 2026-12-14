@@ -24,9 +24,10 @@ BlockReaderBase::~BlockReaderBase() { closeFile(); }
 
 // _____________________________________________________________________________
 BlockReaderBase::BlockReaderBase(BlockReaderBase&& o)
-    : _fd(o._fd), _off(o._off) {
+    : _openProgress(o._openProgress.load()), _fd(o._fd), _off(o._off) {
   o._fd = -1;
   o._off = 0;
+  o._openProgress = 0;
 }
 
 // _____________________________________________________________________________
@@ -35,8 +36,10 @@ BlockReaderBase& BlockReaderBase::operator=(BlockReaderBase&& o) {
     closeFile();
     _fd = o._fd;
     _off = o._off;
+    _openProgress = o._openProgress.load();
     o._fd = -1;
     o._off = 0;
+    o._openProgress = 0;
   }
   return *this;
 }
@@ -57,6 +60,7 @@ void BlockReaderBase::closeFile() {
   if (_fd >= 0) ::close(_fd);
   _fd = -1;
   _off = 0;
+  _openProgress = 0;
 }
 
 // _____________________________________________________________________________

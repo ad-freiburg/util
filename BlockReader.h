@@ -6,6 +6,7 @@
 #define UTIL_BLOCKREADER_H_
 
 #include <algorithm>
+#include <atomic>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -32,6 +33,8 @@ class BlockReaderBase {
 
   // wrapper around preadAll with error messages
   void readBytes(void* buf, size_t count, size_t pos) const;
+
+  std::atomic<size_t> _openProgress{0};
 
  private:
   int _fd;
@@ -84,7 +87,7 @@ class BlockReader : public BlockReaderBase {
 
   BlockReader() : BlockReader(DEFAULT_BLOCK_SIZE) {}
   explicit BlockReader(size_t blockSize)
-      : _blockSize(std::max<size_t>(1, blockSize)), _size(0) {}
+      : _size(0), _blockSize(std::max<size_t>(1, blockSize)) {}
 
   BlockReader(BlockReader&& o) = default;
   BlockReader& operator=(BlockReader&& o) = default;
@@ -94,6 +97,7 @@ class BlockReader : public BlockReaderBase {
 
   size_t size() const { return _size; }
   size_t blockSize() const { return _blockSize; }
+  size_t openProgress() const { return _size; }
 
   // read num elements starting at first directly into out (no buffernig)
   void read(size_t first, size_t num, T* out) const;
@@ -103,11 +107,13 @@ class BlockReader : public BlockReaderBase {
   // for convenience
   typedef BlockReaderCursor<T> Cursor;
 
+ protected:
+  size_t _size;
+
  private:
   friend class BlockReaderCursor<T>;
 
   size_t _blockSize;
-  size_t _size;
 };
 
 // block reader which builds an index of the first element of
@@ -126,6 +132,7 @@ class IndexedBlockReader : public BlockReader<T> {
   void close();
 
   const std::vector<T>& index() const { return _idx; }
+  size_t openProgress() const { return this->_openProgress; }
 
   IndexedBlockReaderCursor<T> cursor() const { return Cursor(this); }
 

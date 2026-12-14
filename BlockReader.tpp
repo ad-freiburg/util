@@ -34,7 +34,8 @@ template <typename T>
 void IndexedBlockReader<T>::open(const std::string& fname, size_t off,
                                  size_t num) {
   close();
-  BlockReader<T>::open(fname, off, num);
+  this->openFile(fname, off);
+  this->_size = num;
 
   const size_t bs = this->blockSize();
   std::vector<T> buf(std::min(num, 64 * bs));
@@ -45,6 +46,7 @@ void IndexedBlockReader<T>::open(const std::string& fname, size_t off,
       size_t n = std::min(buf.size(), num - i);
       this->readBytes(buf.data(), n * sizeof(T), i * sizeof(T));
       for (size_t k = 0; k < n; k += bs) _idx.push_back(buf[k]);
+      this->_openProgress = i + n;
     }
   } catch (...) {
     close();
