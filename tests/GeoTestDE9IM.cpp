@@ -114,6 +114,93 @@ static void testDE9IMEmpty() {
 }
 
 // _____________________________________________________________________________
+static void testDE9IMatrixDim() {
+  {
+    DE9IMatrixDim m;
+
+    TEST(m.getMatrix(), ==, 0);
+    TEST(m.getMatrixDim(), ==, 0u);
+    TEST(int(m.getDimLeft()), ==, 0);
+    TEST(int(m.getDimRight()), ==, 0);
+    TEST(m.toString(), ==, "FFFFFFFF2");
+
+    TEST(m & DE9IMFilter("FFFFFFFF2"));
+    TEST(m & FDISJOINT);
+    TEST(!(m & DE9IMFilter("T********")));
+  }
+
+  {
+    DE9IMatrixDim m(DE9IMatrix("20FF1F1F2"), 2, 1);
+
+    TEST(m.getMatrix(), ==, 0x2207);
+    TEST(m.getMatrixDim(), ==, 0x62207u);
+    TEST(int(m.getDimLeft()), ==, 2);
+    TEST(int(m.getDimRight()), ==, 1);
+    TEST(m.toString(), ==, "20FF1F1F2");
+
+    TEST(m & DE9IMFilter("20FF1F1F2"));
+    TEST(m & DE9IMFilter("TT**T*T*2"));
+    TEST(!(m & DE9IMFilter("20FF0F1F2")));
+    TEST(!(m & FDISJOINT));
+  }
+
+  {
+    DE9IMatrixDim m(0x62207u);
+
+    TEST(m.getMatrix(), ==, 0x2207);
+    TEST(m.getMatrixDim(), ==, 0x62207u);
+    TEST(int(m.getDimLeft()), ==, 2);
+    TEST(int(m.getDimRight()), ==, 1);
+    TEST(m.toString(), ==, "20FF1F1F2");
+
+    TEST(m & DE9IMFilter("20FF1F1F2"));
+    TEST(m & DE9IMFilter("TT**T*T*2"));
+    TEST(!(m & DE9IMFilter("20FF0F1F2")));
+    TEST(!(m & FDISJOINT));
+  }
+
+  for (uint8_t a = 0; a < 3; a++) {
+    for (uint8_t b = 0; b < 3; b++) {
+      DE9IMatrixDim m(DE9IMatrixDim("212F01FF2", a, b).getMatrixDim());
+      TEST(int(m.getDimLeft()), ==, int(a));
+      TEST(int(m.getDimRight()), ==, int(b));
+      TEST(m & DE9IMFilter("212F01FF2"));
+    }
+  }
+
+  for (uint8_t a = 0; a < 3; a++) {
+    for (uint8_t b = 0; b < 3; b++) {
+      DE9IMatrixDim m("210F12FF2", a, b);
+      DE9IMatrixDim t = m.transpose();
+      TEST(t.toString(), ==, "2FF11F022");
+      TEST(int(t.getDimLeft()), ==, int(b));
+      TEST(int(t.getDimRight()), ==, int(a));
+      TEST(t.transpose().getMatrixDim(), ==, m.getMatrixDim());
+    }
+  }
+
+  // see https://en.wikipedia.org/wiki/DE-9IM, we need the left and right dim
+  // for overlaps() and crosses()
+  for (uint8_t a = 0; a < 3; a++) {
+    for (uint8_t b = 0; b < 3; b++) {
+      DE9IMatrixDim m1("1F1FFF1F2", a, b);
+      DE9IMatrixDim m0("0F1FFF1F2", a, b);
+      TEST(m1.overlaps(), ==, (a == b));
+      TEST(m0.overlaps(), ==, (a == b && a != 1));
+      TEST(m1.crosses(), ==, (a != b));
+      TEST(m0.crosses(), ==, (a != b || a == 1));
+
+      DE9IMatrixDim left("1F1FFFFF2", a, b);
+      DE9IMatrixDim right("1FFFFF1F2", a, b);
+      TEST(!left.overlaps());
+      TEST(!right.overlaps());
+      TEST(left.crosses(), ==, (a < b));
+      TEST(right.crosses(), ==, (a > b));
+    }
+  }
+}
+
+// _____________________________________________________________________________
 void GeoTest::testDE9IM() {
   {
     util::geo::DE9IMatrix de9im1 = "FFFFFFFF2";
@@ -338,4 +425,5 @@ void GeoTest::testDE9IM() {
   }
 
   testDE9IMEmpty();
+  testDE9IMatrixDim();
 }
