@@ -114,6 +114,62 @@ static void testDE9IMEmpty() {
 }
 
 // _____________________________________________________________________________
+static void testDE9IMatrixDim() {
+  {
+    DE9IMatrixDim m;
+
+    TEST(m.getMatrix(), ==, 0);
+    TEST(m.getMatrixDim(), ==, 0u);
+    TEST(int(m.getDimLeft()), ==, 0);
+    TEST(int(m.getDimRight()), ==, 0);
+    TEST(m.toString(), ==, "FFFFFFFF2");
+
+    TEST(m & DE9IMFilter("FFFFFFFF2"));
+    TEST(m & FDISJOINT);
+    TEST(!(m & DE9IMFilter("T********")));
+  }
+
+  {
+    DE9IMatrixDim m(DE9IMatrix("20FF1F1F2"), 2, 1);
+
+    TEST(m.getMatrix(), ==, 0x2207);
+    TEST(m.getMatrixDim(), ==, 0x62207u);
+    TEST(int(m.getDimLeft()), ==, 2);
+    TEST(int(m.getDimRight()), ==, 1);
+    TEST(m.toString(), ==, "20FF1F1F2");
+
+    TEST(m & DE9IMFilter("20FF1F1F2"));
+    TEST(m & DE9IMFilter("TT**T*T*2"));
+    TEST(!(m & DE9IMFilter("20FF0F1F2")));
+    TEST(!(m & FDISJOINT));
+  }
+
+  {
+    DE9IMatrixDim m(0x62207u);
+
+    TEST(m.getMatrix(), ==, 0x2207);
+    TEST(m.getMatrixDim(), ==, 0x62207u);
+    TEST(int(m.getDimLeft()), ==, 2);
+    TEST(int(m.getDimRight()), ==, 1);
+    TEST(m.toString(), ==, "20FF1F1F2");
+
+    TEST(m & DE9IMFilter("20FF1F1F2"));
+    TEST(m & DE9IMFilter("TT**T*T*2"));
+    TEST(!(m & DE9IMFilter("20FF0F1F2")));
+    TEST(!(m & FDISJOINT));
+  }
+
+  for (uint8_t a = 0; a < 3; a++) {
+    for (uint8_t b = 0; b < 3; b++) {
+      DE9IMatrixDim m(DE9IMatrixDim("212F01FF2", a, b).getMatrixDim());
+      TEST(int(m.getDimLeft()), ==, int(a));
+      TEST(int(m.getDimRight()), ==, int(b));
+      TEST(m & DE9IMFilter("212F01FF2"));
+    }
+  }
+}
+
+// _____________________________________________________________________________
 void GeoTest::testDE9IM() {
   {
     util::geo::DE9IMatrix de9im1 = "FFFFFFFF2";
@@ -338,4 +394,5 @@ void GeoTest::testDE9IM() {
   }
 
   testDE9IMEmpty();
+  testDE9IMatrixDim();
 }
