@@ -166,6 +166,28 @@ class DE9IMatrix {
   uint16_t _m = 0;
 };
 
+class DE9IMatrixDim : public DE9IMatrix {
+ public:
+  DE9IMatrixDim() {}
+
+  DE9IMatrixDim(const DE9IMatrix& m, uint8_t dimLeft, uint8_t dimRight)
+      : DE9IMatrix(m), _dims((dimLeft & 3) | ((dimRight & 3) << 2)) {}
+
+  explicit DE9IMatrixDim(uint32_t m)
+      : DE9IMatrix(static_cast<uint16_t>(m & 0xFFFF)),
+        _dims(static_cast<uint8_t>((m >> 16) & 0xFF)) {}
+
+  uint32_t getMatrixDim() const {
+    return (static_cast<uint32_t>(_dims) << 16) | getMatrix();
+  }
+
+  uint8_t getDimLeft() const { return _dims & 3; }
+  uint8_t getDimRight() const { return (_dims >> 2) & 3; }
+
+ private:
+  uint8_t _dims = 0;
+};
+
 class DE9IMFilter {
  public:
   DE9IMFilter() {}
