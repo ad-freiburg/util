@@ -184,6 +184,31 @@ class DE9IMatrixDim : public DE9IMatrix {
   uint8_t getDimLeft() const { return _dims & 3; }
   uint8_t getDimRight() const { return (_dims >> 2) & 3; }
 
+  bool overlaps() const {
+    // see https://en.wikipedia.org/wiki/DE-9IM
+    // dimensions must be equal!
+    if (getDimLeft() != getDimRight()) return false;
+
+    // otherwise, the overlaps depends on the dimension
+    return getDimLeft() == 1 ? overlaps1() : overlaps02();
+  }
+
+  bool crosses() const {
+    // see https://en.wikipedia.org/wiki/DE-9IM
+    uint8_t l = getDimLeft();
+    uint8_t r = getDimRight();
+
+    // result of crosses depends on the dimension pairing
+    if (l == 0 && r == 1) return crosses0vs1();
+    if (l == 0 && r == 2) return crosses0vs2();
+    if (l == 1 && r == 0) return crosses1vs0();
+    if (l == 1 && r == 1) return crosses1vs1();
+    if (l == 1 && r == 2) return crosses1vs2();
+    if (l == 2 && r == 0) return crosses2vs0();
+    if (l == 2 && r == 1) return crosses2vs1();
+    return false;
+  }
+
  private:
   uint8_t _dims = 0;
 };

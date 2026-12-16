@@ -167,6 +167,26 @@ static void testDE9IMatrixDim() {
       TEST(m & DE9IMFilter("212F01FF2"));
     }
   }
+
+  // see https://en.wikipedia.org/wiki/DE-9IM, we need the left and right dim
+  // for overlaps() and crosses()
+  for (uint8_t a = 0; a < 3; a++) {
+    for (uint8_t b = 0; b < 3; b++) {
+      DE9IMatrixDim m1("1F1FFF1F2", a, b);
+      DE9IMatrixDim m0("0F1FFF1F2", a, b);
+      TEST(m1.overlaps(), ==, (a == b));
+      TEST(m0.overlaps(), ==, (a == b && a != 1));
+      TEST(m1.crosses(), ==, (a != b));
+      TEST(m0.crosses(), ==, (a != b || a == 1));
+
+      DE9IMatrixDim left("1F1FFFFF2", a, b);
+      DE9IMatrixDim right("1FFFFF1F2", a, b);
+      TEST(!left.overlaps());
+      TEST(!right.overlaps());
+      TEST(left.crosses(), ==, (a < b));
+      TEST(right.crosses(), ==, (a > b));
+    }
+  }
 }
 
 // _____________________________________________________________________________
