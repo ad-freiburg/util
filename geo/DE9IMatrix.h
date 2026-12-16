@@ -33,6 +33,7 @@
 #define CONSTEXPR
 #endif
 
+#include <algorithm>
 #include <iostream>
 
 namespace util {
@@ -183,6 +184,24 @@ class DE9IMatrixDim : public DE9IMatrix {
 
   uint8_t getDimLeft() const { return _dims & 3; }
   uint8_t getDimRight() const { return (_dims >> 2) & 3; }
+
+  DE9IMatrixDim transpose() const {
+    return {DE9IMatrix::transpose(), getDimRight(), getDimLeft()};
+  }
+
+  DE9IMatrixDim& uniteRowGeoms(const DE9IMatrixDim& other) {
+    DE9IMatrix::uniteRowGeoms(other);
+    _dims = std::max(getDimLeft(), other.getDimLeft()) |
+            (std::max(getDimRight(), other.getDimRight()) << 2);
+    return *this;
+  }
+
+  DE9IMatrixDim& elementwiseMax(const DE9IMatrixDim& other) {
+    DE9IMatrix::elementwiseMax(other);
+    _dims = std::max(getDimLeft(), other.getDimLeft()) |
+            (std::max(getDimRight(), other.getDimRight()) << 2);
+    return *this;
+  }
 
   bool overlaps() const {
     // see https://en.wikipedia.org/wiki/DE-9IM

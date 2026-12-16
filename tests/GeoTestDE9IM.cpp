@@ -168,6 +168,17 @@ static void testDE9IMatrixDim() {
     }
   }
 
+  for (uint8_t a = 0; a < 3; a++) {
+    for (uint8_t b = 0; b < 3; b++) {
+      DE9IMatrixDim m("210F12FF2", a, b);
+      DE9IMatrixDim t = m.transpose();
+      TEST(t.toString(), ==, "2FF11F022");
+      TEST(int(t.getDimLeft()), ==, int(b));
+      TEST(int(t.getDimRight()), ==, int(a));
+      TEST(t.transpose().getMatrixDim(), ==, m.getMatrixDim());
+    }
+  }
+
   // see https://en.wikipedia.org/wiki/DE-9IM, we need the left and right dim
   // for overlaps() and crosses()
   for (uint8_t a = 0; a < 3; a++) {
