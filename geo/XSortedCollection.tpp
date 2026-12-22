@@ -174,6 +174,9 @@ void XSortedCollection<T>::finalize() {
 // _____________________________________________________________________________
 template <typename T>
 bool XSortedCollection<T>::selfIntersects() const {
+  // careful: this selfIntersects() only checks if any member pair (a, b) exists
+  // where a intersects b. It does NOT check whether we have a self-intersecting
+  // member
   IntervalIdx<T, std::pair<GeomType, size_t>> actives;
 
   for (const auto& e : _sweepEvents) {
