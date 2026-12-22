@@ -9,6 +9,7 @@
 #include "util/geo/Point.h"
 #include "util/geo/Polygon.h"
 #include "util/geo/Box.h"
+#include "util/geo/IntervalIdx.h"
 
 namespace util {
 namespace geo {
@@ -70,6 +71,9 @@ class XSortedCollection {
 
   bool empty() const { return size() == 0; }
 
+  // whether any two geometries of this collection intersect (or touch)
+  bool selfIntersects() const;
+
  private:
   std::vector<XSortedPolygon<T>> _polygons;
   std::vector<XSortedLine<T>> _lines;
@@ -93,6 +97,8 @@ class XSortedCollection {
   void add(const Collection<T>& c);
 
   void finalize();
+
+  bool intersects(GeomType ta, size_t a, GeomType tb, size_t b) const;
 };
 
 template <typename T>

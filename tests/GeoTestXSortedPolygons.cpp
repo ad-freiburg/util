@@ -15,6 +15,42 @@ using namespace util::geo;
 
 // _____________________________________________________________________________
 void GeoTest::testXSortedPolygons() {
+  // self intersection of collections
+  // ___________________________________________________________________________
+  {
+    Polygon<int> a(Box<int>({0, 0}, {2, 2}));
+    Polygon<int> b(Box<int>({3, 0}, {5, 2}));
+    Polygon<int> c(Box<int>({2, 0}, {4, 2}));
+    Polygon<int> d(Box<int>({2, 2}, {4, 4}));
+    Polygon<int> e(Box<int>({1, 1}, {3, 3}));
+
+    // boxes overlap, but the triangles are disjoint
+    Polygon<int> t1({{0, 0}, {4, 0}, {0, 4}, {0, 0}});
+    Polygon<int> t2({{4, 1}, {4, 4}, {1, 4}, {4, 1}});
+
+    TEST(!XSortedCollection<int>(MultiPolygon<int>{}).selfIntersects());
+    TEST(!XSortedCollection<int>(MultiPolygon<int>{a}).selfIntersects());
+    TEST(!XSortedCollection<int>(MultiPolygon<int>{a, b}).selfIntersects());
+    TEST(!XSortedCollection<int>(MultiPolygon<int>{t1, t2}).selfIntersects());
+    // touching edge, touching corner, overlap
+    TEST(XSortedCollection<int>(MultiPolygon<int>{a, c}).selfIntersects());
+    TEST(XSortedCollection<int>(MultiPolygon<int>{a, d}).selfIntersects());
+    TEST(XSortedCollection<int>(MultiPolygon<int>{b, a, e}).selfIntersects());
+
+    Line<int> l1{{0, 0}, {4, 4}};
+    Line<int> l2{{0, 4}, {4, 0}};
+    Line<int> l3{{5, 0}, {5, 4}};
+    Line<int> l4{{4, 4}, {5, 4}};
+    TEST(!XSortedCollection<int>(MultiLine<int>{l1, l3}).selfIntersects());
+    TEST(XSortedCollection<int>(MultiLine<int>{l1, l2}).selfIntersects());
+    TEST(XSortedCollection<int>(MultiLine<int>{l1, l3, l4}).selfIntersects());
+
+    TEST(!XSortedCollection<int>(MultiPoint<int>{{0, 0}, {1, 1}})
+              .selfIntersects());
+    TEST(XSortedCollection<int>(MultiPoint<int>{{0, 0}, {1, 1}, {0, 0}})
+             .selfIntersects());
+  }
+
 
   // x sorted polygons
   // ___________________________________________________________________________

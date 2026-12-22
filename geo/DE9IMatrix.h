@@ -33,6 +33,7 @@
 #define CONSTEXPR
 #endif
 
+#include <algorithm>
 #include <iostream>
 
 namespace util {
@@ -164,6 +165,71 @@ class DE9IMatrix {
 
  private:
   uint16_t _m = 0;
+};
+
+class DE9IMatrixDim : public DE9IMatrix {
+ public:
+  DE9IMatrixDim() {}
+
+  DE9IMatrixDim(const DE9IMatrix& m, uint8_t dimLeft, uint8_t dimRight)
+      : DE9IMatrix(m), _dims((dimLeft & 3) | ((dimRight & 3) << 2)) {}
+
+  explicit DE9IMatrixDim(uint32_t m)
+      : DE9IMatrix(static_cast<uint16_t>(m & 0xFFFF)),
+        _dims(static_cast<uint8_t>((m >> 16) & 0xFF)) {}
+
+  uint32_t getMatrixDim() const {
+    return (static_cast<uint32_t>(_dims) << 16) | getMatrix();
+  }
+
+  uint8_t getDimLeft() const { return _dims & 3; }
+  uint8_t getDimRight() const { return (_dims >> 2) & 3; }
+
+  DE9IMatrixDim transpose() const {
+    return {DE9IMatrix::transpose(), getDimRight(), getDimLeft()};
+  }
+
+  DE9IMatrixDim& uniteRowGeoms(const DE9IMatrixDim& other) {
+    DE9IMatrix::uniteRowGeoms(other);
+    _dims = std::max(getDimLeft(), other.getDimLeft()) |
+            (std::max(getDimRight(), other.getDimRight()) << 2);
+    return *this;
+  }
+
+  DE9IMatrixDim& elementwiseMax(const DE9IMatrixDim& other) {
+    DE9IMatrix::elementwiseMax(other);
+    _dims = std::max(getDimLeft(), other.getDimLeft()) |
+            (std::max(getDimRight(), other.getDimRight()) << 2);
+    return *this;
+  }
+
+  bool overlaps() const {
+    // see https://en.wikipedia.org/wiki/DE-9IM
+    // dimensions must be equal!
+    if (getDimLeft() != getDimRight()) return false;
+
+    // otherwise, the overlaps depends on the dimension
+    return getDimLeft() == 1 ? overlaps1() : overlaps02();
+  }
+
+  bool crosses() const {
+    // see https://en.wikipedia.org/wiki/DE-9IM
+    uint8_t l = getDimLeft();
+    uint8_t r = getDimRight();
+
+    // result of crosses depends on the dimension pairing
+    if (l == 0 && r == 1) return crosses0vs1();
+    if (l == 0 && r == 2) return crosses0vs2();
+    if (l == 1 && r == 0) return crosses1vs0();
+    if (l == 1 && r == 1) return crosses1vs1();
+    if (l == 1 && r == 2) return crosses1vs2();
+    if (l == 2 && r == 0) return crosses2vs0();
+    if (l == 2 && r == 1) return crosses2vs1();
+    return false;
+  }
+
+ private:
+  uint8_t _dims = 0;
 };
 
 class DE9IMFilter {
@@ -365,6 +431,7 @@ static CONSTEXPR DE9IMatrix MFF1FF0212("FF1FF0212");
 
 static CONSTEXPR DE9IMatrix M2F2FFF2F2("2F2FFF2F2");
 static CONSTEXPR DE9IMatrix M1F1FFFFF2("1F1FFFFF2");
+static CONSTEXPR DE9IMatrix M1F1FFF2F2("1F1FFF2F2");
 
 static CONSTEXPR DE9IMatrix MFF0FFFFF2("FF0FFFFF2");
 static CONSTEXPR DE9IMatrix MFFFFFF0F2("FFFFFF0F2");
