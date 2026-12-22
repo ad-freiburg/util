@@ -170,3 +170,44 @@ template <typename T>
 void XSortedCollection<T>::finalize() {
   std::sort(_sweepEvents.begin(), _sweepEvents.end());
 }
+
+// _____________________________________________________________________________
+template <typename T>
+bool XSortedCollection<T>::selfIntersects() const {
+  IntervalIdx<T, std::pair<GeomType, size_t>> actives;
+
+  for (const auto& e : _sweepEvents) {
+    if (e.out) {
+      actives.erase({e.loY, e.upY}, {e.type, e.id});
+      continue;
+    }
+
+    if (actives.overlap_find_all(
+            {e.loY, e.upY},
+            [&](const IntervalVal<T, std::pair<GeomType, size_t>>& o) {
+              return intersects(e.type, e.id, o.v.first, o.v.second);
+            }))
+      return true;
+
+    actives.insert({e.loY, e.upY}, {e.type, e.id});
+  }
+
+  return false;
+}
+
+// _____________________________________________________________________________
+template <typename T>
+bool XSortedCollection<T>::intersects(GeomType ta, size_t a, GeomType tb,
+                                      size_t b) const {
+  if (ta > tb) return intersects(tb, b, ta, a);
+
+  if (ta == SWEEP_POINT && tb == SWEEP_POINT)
+    return DE9IM(getPoint(a), getPoint(b)).intersects();
+  if (ta == SWEEP_POINT && tb == SWEEP_LINESTRING)
+    return DE9IM(getPoint(a), getLine(b)).intersects();
+  if (ta == SWEEP_POINT) return DE9IM(getPoint(a), getPolygon(b)).intersects();
+  if (tb == SWEEP_LINESTRING) return DE9IM(getLine(a), getLine(b)).intersects();
+  if (ta == SWEEP_LINESTRING)
+    return DE9IM(getLine(a), getPolygon(b)).intersects();
+  return DE9IM(getPolygon(a), getPolygon(b)).intersects();
+}
