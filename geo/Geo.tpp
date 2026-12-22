@@ -1406,8 +1406,7 @@ std::pair<double, bool> withinDist(const Point<T>& p, const XSortedRing<T>& ph,
       if (euclidean) {
         dist = euclideanDist;
       } else {
-        auto p2 = projectOn(seg.first, p, seg.second);
-        dist = distFunc(p, p2, std::min(maxDist, minDist));
+        dist = distToSegment(seg, p, distFunc);
       }
       if (dist <= maxDist && dist < minDist) minDist = dist;
       if (minDist == 0) return {0, false};
@@ -1593,8 +1592,7 @@ double withinDist(const Point<T>& p, const XSortedLine<T>& line, double maxDist,
       if (euclidean) {
         dist = euclideanDist;
       } else {
-        auto p2 = projectOn(cur.seg().first, p, cur.seg().second);
-        dist = distFunc(p, p2, std::min(maxDist, minDist));
+        dist = distToSegment(cur.seg(), p, distFunc);
       }
       if (dist <= maxDist && dist < minDist) minDist = dist;
       if (minDist == 0) return 0;
@@ -5957,9 +5955,16 @@ double distToSegment(T lax, T lay, T lbx, T lby, T px, T py, DF&& distFunc) {
                     std::numeric_limits<double>::max());
   }
 
+  double x = lax * 1.0 + t * (lbx * 1.0 - lax * 1.0);
+  double y = lay * 1.0 + t * (lby * 1.0 - lay * 1.0);
+
+  if (std::numeric_limits<T>::is_integer) {
+    x = std::round(x);
+    y = std::round(y);
+  }
+
   return distFunc(Point<T>{px, py},
-                  Point<T>{static_cast<T>(lax * 1.0 + t * (lbx - lax)),
-                           static_cast<T>(lay * 1.0 + t * (lby - lay))},
+                  Point<T>{static_cast<T>(x), static_cast<T>(y)},
                   std::numeric_limits<double>::max());
 }
 
