@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <functional>
 #include <set>
 #include <sstream>
@@ -922,6 +923,12 @@ struct Padding {
   double xPadding;
   double yPadding;
 };
+
+template <typename T>
+inline T paddingTo(double padding) {
+  if (std::numeric_limits<T>::is_integer) padding = std::ceil(padding);
+  return static_cast<T>(std::min(std::numeric_limits<T>::max() * 1.0, padding));
+}
 
 template <typename T>
 struct DistFunc {

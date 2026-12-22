@@ -1211,8 +1211,8 @@ double withinDist(const XSortedCollection<T>& a, const XSortedCollection<T>& b,
   const double maxYPadding = paddingBound.getUpperRight().getY() * 1.0 -
                              paddingBound.getLowerLeft().getY() * 1.0;
 
-  T xPadding = std::min(maxXPadding, pad.xPadding);
-  T yPadding = std::min(maxYPadding, pad.yPadding);
+  T xPadding = paddingTo<T>(std::min(maxXPadding, pad.xPadding));
+  T yPadding = paddingTo<T>(std::min(maxYPadding, pad.yPadding));
 
   // pad the bounding boxes of B, ensure that we stay within the limits of T
   for (auto& b : eb) {
@@ -1351,8 +1351,7 @@ std::pair<double, bool> withinDist(const Point<T>& p, const XSortedRing<T>& ph,
   double padding = std::min(std::numeric_limits<T>::max() * 1.0,
                             paddingFunc(euclideanDistUpperBound, minDist,
                                         getBoundingBox(p), ph.boundingBox()));
-  T xPadding = std::min(
-      std::numeric_limits<T>::max() * 1.0,
+  T xPadding = paddingTo<T>(
       splitPadding(padding, getBoundingBox(p), ph.boundingBox()).xPadding);
 
   // skip irrelevant parts in poly
@@ -1415,8 +1414,8 @@ std::pair<double, bool> withinDist(const Point<T>& p, const XSortedRing<T>& ph,
       euclideanDistUpperBound = euclideanDist;
       padding = paddingFunc(euclideanDistUpperBound, minDist, getBoundingBox(p),
                             ph.boundingBox());
-      xPadding =
-          splitPadding(padding, getBoundingBox(p), ph.boundingBox()).xPadding;
+      xPadding = paddingTo<T>(
+          splitPadding(padding, getBoundingBox(p), ph.boundingBox()).xPadding);
     }
   }
 
@@ -7534,8 +7533,8 @@ double withinDist(const std::vector<XSortedTuple<T>>& ls1,
                                std::min(minDist, maxDist), boxA, boxB);
   const auto pad = splitPadding(padding, boxA, boxB);
 
-  T xPadding = std::min(std::numeric_limits<T>::max() * 1.0, pad.xPadding);
-  T yPadding = std::min(std::numeric_limits<T>::max() * 1.0, pad.yPadding);
+  T xPadding = paddingTo<T>(pad.xPadding);
+  T yPadding = paddingTo<T>(pad.yPadding);
 
   // skip irrelevant parts in ls1
   if (maxSegLenA < std::numeric_limits<T>::max() &&
@@ -8120,10 +8119,8 @@ inline bool processActives(util::geo::IntervalIdx<T, LineSegment<T>>& actives,
                                     ? boundedSub(aLo, bHi)
                                     : (bLo > aHi ? boundedSub(bLo, aHi) : 0.0);
 
-  T locYPadding = std::min(
-      std::numeric_limits<T>::max() * 1.0,
-      (sqrt(std::max(0.0, padding * padding -
-                              locMinEuclideanXDist * locMinEuclideanXDist))));
+  T locYPadding = paddingTo<T>(sqrt(std::max(
+      0.0, padding * padding - locMinEuclideanXDist * locMinEuclideanXDist)));
 
   actives.overlap_find_all(
       {boundedSub(box.getLowerLeft().getY(), locYPadding),
@@ -8166,8 +8163,8 @@ inline bool processActives(util::geo::IntervalIdx<T, LineSegment<T>>& actives,
         padding = paddingFunc(euclideanDistUpperBound,
                               std::min(minDist, maxDist), otherBox, thisBox);
         const auto p = splitPadding(padding, otherBox, thisBox);
-        xPadding = std::min(std::numeric_limits<T>::max() * 1.0, p.xPadding);
-        yPadding = std::min(std::numeric_limits<T>::max() * 1.0, p.yPadding);
+        xPadding = paddingTo<T>(p.xPadding);
+        yPadding = paddingTo<T>(p.yPadding);
       }
     }
   }
