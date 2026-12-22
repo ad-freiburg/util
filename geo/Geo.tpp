@@ -1211,8 +1211,8 @@ double withinDist(const XSortedCollection<T>& a, const XSortedCollection<T>& b,
   const double maxYPadding = paddingBound.getUpperRight().getY() * 1.0 -
                              paddingBound.getLowerLeft().getY() * 1.0;
 
-  T xPadding = std::min(maxXPadding, pad.xPadding);
-  T yPadding = std::min(maxYPadding, pad.yPadding);
+  T xPadding = paddingTo<T>(std::min(maxXPadding, pad.xPadding));
+  T yPadding = paddingTo<T>(std::min(maxYPadding, pad.yPadding));
 
   // pad the bounding boxes of B, ensure that we stay within the limits of T
   for (auto& b : eb) {
@@ -1351,8 +1351,7 @@ std::pair<double, bool> withinDist(const Point<T>& p, const XSortedRing<T>& ph,
   double padding = std::min(std::numeric_limits<T>::max() * 1.0,
                             paddingFunc(euclideanDistUpperBound, minDist,
                                         getBoundingBox(p), ph.boundingBox()));
-  T xPadding = std::min(
-      std::numeric_limits<T>::max() * 1.0,
+  T xPadding = paddingTo<T>(
       splitPadding(padding, getBoundingBox(p), ph.boundingBox()).xPadding);
 
   // skip irrelevant parts in poly
@@ -1406,8 +1405,7 @@ std::pair<double, bool> withinDist(const Point<T>& p, const XSortedRing<T>& ph,
       if (euclidean) {
         dist = euclideanDist;
       } else {
-        auto p2 = projectOn(seg.first, p, seg.second);
-        dist = distFunc(p, p2, std::min(maxDist, minDist));
+        dist = distToSegment(seg, p, distFunc);
       }
       if (dist <= maxDist && dist < minDist) minDist = dist;
       if (minDist == 0) return {0, false};
@@ -1416,8 +1414,8 @@ std::pair<double, bool> withinDist(const Point<T>& p, const XSortedRing<T>& ph,
       euclideanDistUpperBound = euclideanDist;
       padding = paddingFunc(euclideanDistUpperBound, minDist, getBoundingBox(p),
                             ph.boundingBox());
-      xPadding =
-          splitPadding(padding, getBoundingBox(p), ph.boundingBox()).xPadding;
+      xPadding = paddingTo<T>(
+          splitPadding(padding, getBoundingBox(p), ph.boundingBox()).xPadding);
     }
   }
 
@@ -1593,8 +1591,7 @@ double withinDist(const Point<T>& p, const XSortedLine<T>& line, double maxDist,
       if (euclidean) {
         dist = euclideanDist;
       } else {
-        auto p2 = projectOn(cur.seg().first, p, cur.seg().second);
-        dist = distFunc(p, p2, std::min(maxDist, minDist));
+        dist = distToSegment(cur.seg(), p, distFunc);
       }
       if (dist <= maxDist && dist < minDist) minDist = dist;
       if (minDist == 0) return 0;
@@ -4974,9 +4971,9 @@ Line<T> lineFromWKT(const char* c, const char** endr, bool strict) {
   return lineFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -4987,9 +4984,9 @@ MultiLine<T> multiLineFromWKT(const char* c, const char** endr, bool strict) {
   return multiLineFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5065,9 +5062,9 @@ MultiPoint<T> multiPointFromWKT(const char* c, const char** endr, bool strict) {
   return multiPointFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5152,9 +5149,9 @@ Point<T> pointFromWKT(const char* c, const char** endr, bool strict) {
   return pointFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5286,9 +5283,9 @@ Polygon<T> polygonFromWKT(const char* c, const char** endr, bool strict) {
   return polygonFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5460,9 +5457,9 @@ MultiPolygon<T> multiPolygonFromWKT(const char* c, const char** endr,
   return multiPolygonFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5640,9 +5637,9 @@ Collection<T> collectionFromWKT(const char* c, const char** endr, bool strict) {
   return collectionFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5957,9 +5954,16 @@ double distToSegment(T lax, T lay, T lbx, T lby, T px, T py, DF&& distFunc) {
                     std::numeric_limits<double>::max());
   }
 
+  double x = lax * 1.0 + t * (lbx * 1.0 - lax * 1.0);
+  double y = lay * 1.0 + t * (lby * 1.0 - lay * 1.0);
+
+  if (std::numeric_limits<T>::is_integer) {
+    x = std::round(x);
+    y = std::round(y);
+  }
+
   return distFunc(Point<T>{px, py},
-                  Point<T>{static_cast<T>(lax * 1.0 + t * (lbx - lax)),
-                           static_cast<T>(lay * 1.0 + t * (lby - lay))},
+                  Point<T>{static_cast<T>(x), static_cast<T>(y)},
                   std::numeric_limits<double>::max());
 }
 
@@ -7529,8 +7533,8 @@ double withinDist(const std::vector<XSortedTuple<T>>& ls1,
                                std::min(minDist, maxDist), boxA, boxB);
   const auto pad = splitPadding(padding, boxA, boxB);
 
-  T xPadding = std::min(std::numeric_limits<T>::max() * 1.0, pad.xPadding);
-  T yPadding = std::min(std::numeric_limits<T>::max() * 1.0, pad.yPadding);
+  T xPadding = paddingTo<T>(pad.xPadding);
+  T yPadding = paddingTo<T>(pad.yPadding);
 
   // skip irrelevant parts in ls1
   if (maxSegLenA < std::numeric_limits<T>::max() &&
@@ -8115,10 +8119,8 @@ inline bool processActives(util::geo::IntervalIdx<T, LineSegment<T>>& actives,
                                     ? boundedSub(aLo, bHi)
                                     : (bLo > aHi ? boundedSub(bLo, aHi) : 0.0);
 
-  T locYPadding = std::min(
-      std::numeric_limits<T>::max() * 1.0,
-      (sqrt(std::max(0.0, padding * padding -
-                              locMinEuclideanXDist * locMinEuclideanXDist))));
+  T locYPadding = paddingTo<T>(sqrt(std::max(
+      0.0, padding * padding - locMinEuclideanXDist * locMinEuclideanXDist)));
 
   actives.overlap_find_all(
       {boundedSub(box.getLowerLeft().getY(), locYPadding),
@@ -8161,8 +8163,8 @@ inline bool processActives(util::geo::IntervalIdx<T, LineSegment<T>>& actives,
         padding = paddingFunc(euclideanDistUpperBound,
                               std::min(minDist, maxDist), otherBox, thisBox);
         const auto p = splitPadding(padding, otherBox, thisBox);
-        xPadding = std::min(std::numeric_limits<T>::max() * 1.0, p.xPadding);
-        yPadding = std::min(std::numeric_limits<T>::max() * 1.0, p.yPadding);
+        xPadding = paddingTo<T>(p.xPadding);
+        yPadding = paddingTo<T>(p.yPadding);
       }
     }
   }
@@ -8220,7 +8222,9 @@ std::vector<Point<T>> fill(const Polygon<T>& p, double d,
   }
 
   // scanline for each y, in res steps
-  for (double y = minY; y <= maxY; y += d) {
+  for (double yStep = minY; yStep <= maxY; yStep += d) {
+    double y = coordTo<T>(yStep);
+    if (y > maxY) break;
     xs.clear();
 
     for (const auto& ring : rings) {
@@ -8254,12 +8258,15 @@ std::vector<Point<T>> fill(const Polygon<T>& p, double d,
     // step over these pairs and fill in between in steps of AREA_FILL_RES
     // but keep inside the visible bounds
     for (size_t k = 0; k < xs.size() - 1; k += 2) {
-      T xFr = std::max(static_cast<T>(xs[k]), bounds.getLowerLeft().getX());
-      T xTo =
-          std::min(static_cast<T>(xs[k + 1]), bounds.getUpperRight().getX());
+      double xFr = std::max(xs[k], bounds.getLowerLeft().getX() * 1.0);
+      double xTo = std::min(xs[k + 1], bounds.getUpperRight().getX() * 1.0);
+      if (std::numeric_limits<T>::is_integer) {
+        xFr = std::ceil(xFr);
+        xTo = std::floor(xTo);
+      }
 
       for (double x = xFr; x <= xTo; x += d) {
-        auto fp = Point<T>(x, y);
+        auto fp = Point<T>(coordTo<T>(x), static_cast<T>(y));
         if (ret.empty() || ret.back() != fp) ret.push_back(fp);
       }
     }
