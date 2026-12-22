@@ -4971,9 +4971,9 @@ Line<T> lineFromWKT(const char* c, const char** endr, bool strict) {
   return lineFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -4984,9 +4984,9 @@ MultiLine<T> multiLineFromWKT(const char* c, const char** endr, bool strict) {
   return multiLineFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5062,9 +5062,9 @@ MultiPoint<T> multiPointFromWKT(const char* c, const char** endr, bool strict) {
   return multiPointFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5149,9 +5149,9 @@ Point<T> pointFromWKT(const char* c, const char** endr, bool strict) {
   return pointFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5283,9 +5283,9 @@ Polygon<T> polygonFromWKT(const char* c, const char** endr, bool strict) {
   return polygonFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5457,9 +5457,9 @@ MultiPolygon<T> multiPolygonFromWKT(const char* c, const char** endr,
   return multiPolygonFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -5637,9 +5637,9 @@ Collection<T> collectionFromWKT(const char* c, const char** endr, bool strict) {
   return collectionFromWKTProj<T>(
       c, endr,
       [](const Point<double>& p, CRSType sourceCRS) {
-        return projectToCRS84(
-            Point<T>{static_cast<T>(p.getX()), static_cast<T>(p.getY())},
-            sourceCRS);
+        if (p.empty()) return Point<T>();
+        auto q = projectToCRS84(p, sourceCRS);
+        return Point<T>{coordTo<T>(q.getX()), coordTo<T>(q.getY())};
       },
       strict);
 }
@@ -8222,7 +8222,9 @@ std::vector<Point<T>> fill(const Polygon<T>& p, double d,
   }
 
   // scanline for each y, in res steps
-  for (double y = minY; y <= maxY; y += d) {
+  for (double yStep = minY; yStep <= maxY; yStep += d) {
+    double y = coordTo<T>(yStep);
+    if (y > maxY) break;
     xs.clear();
 
     for (const auto& ring : rings) {
@@ -8256,12 +8258,15 @@ std::vector<Point<T>> fill(const Polygon<T>& p, double d,
     // step over these pairs and fill in between in steps of AREA_FILL_RES
     // but keep inside the visible bounds
     for (size_t k = 0; k < xs.size() - 1; k += 2) {
-      T xFr = std::max(static_cast<T>(xs[k]), bounds.getLowerLeft().getX());
-      T xTo =
-          std::min(static_cast<T>(xs[k + 1]), bounds.getUpperRight().getX());
+      double xFr = std::max(xs[k], bounds.getLowerLeft().getX() * 1.0);
+      double xTo = std::min(xs[k + 1], bounds.getUpperRight().getX() * 1.0);
+      if (std::numeric_limits<T>::is_integer) {
+        xFr = std::ceil(xFr);
+        xTo = std::floor(xTo);
+      }
 
       for (double x = xFr; x <= xTo; x += d) {
-        auto fp = Point<T>(x, y);
+        auto fp = Point<T>(coordTo<T>(x), static_cast<T>(y));
         if (ret.empty() || ret.back() != fp) ret.push_back(fp);
       }
     }

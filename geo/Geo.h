@@ -925,6 +925,12 @@ struct Padding {
 };
 
 template <typename T>
+inline T coordTo(double c) {
+  if (std::numeric_limits<T>::is_integer) c = std::round(c);
+  return static_cast<T>(c);
+}
+
+template <typename T>
 inline T paddingTo(double padding) {
   if (std::numeric_limits<T>::is_integer) padding = std::ceil(padding);
   return static_cast<T>(std::min(std::numeric_limits<T>::max() * 1.0, padding));
