@@ -461,6 +461,9 @@ class DE9IMMultiFilter {
 // often used filters
 static CONSTEXPR DE9IMFilter FANY("*********");
 static CONSTEXPR DE9IMFilter FDISJOINT("FF*FF****");
+static CONSTEXPR DE9IMFilter FEQUALS("T*F**FFF*");
+static CONSTEXPR DE9IMFilter FCONTAINS("T*****FF*");
+static CONSTEXPR DE9IMFilter FWITHIN("T*F**F***");
 
 // often used matrices
 static CONSTEXPR DE9IMatrix M0FFFFF102("0FFFFF102");

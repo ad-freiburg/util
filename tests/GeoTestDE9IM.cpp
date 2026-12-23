@@ -426,6 +426,9 @@ void GeoTest::testDE9IM() {
       util::geo::DE9IMatrix de9im(static_cast<uint16_t>(i));
       TEST(de9im & overlaps, ==, de9im.overlaps());
       TEST(de9im & crosses, ==, de9im.crosses());
+      TEST(de9im & util::geo::FEQUALS, ==, de9im.equals());
+      TEST(de9im & util::geo::FCONTAINS, ==, de9im.contains());
+      TEST(de9im & util::geo::FWITHIN, ==, de9im.within());
     }
 
     TEST(MultiFilter(std::string("T*F**F***@12|F********")).toString(), ==,
