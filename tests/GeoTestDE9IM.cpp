@@ -429,6 +429,12 @@ void GeoTest::testDE9IM() {
       TEST(de9im & util::geo::FEQUALS, ==, de9im.equals());
       TEST(de9im & util::geo::FCONTAINS, ==, de9im.contains());
       TEST(de9im & util::geo::FWITHIN, ==, de9im.within());
+      TEST(de9im & util::geo::FTOUCHES, ==, de9im.touches());
+      TEST(de9im & util::geo::FINTERSECTS, ==, de9im.intersects());
+      TEST(de9im & util::geo::FCOVERS, ==, de9im.covers());
+      TEST(de9im & util::geo::FCOVEREDBY, ==, de9im.coveredBy());
+      TEST(de9im & util::geo::FOVERLAPS, ==, de9im.overlaps());
+      TEST(de9im & util::geo::FCROSSES, ==, de9im.crosses());
     }
 
     TEST(MultiFilter(std::string("T*F**F***@12|F********")).toString(), ==,

@@ -458,12 +458,27 @@ class DE9IMMultiFilter {
   uint8_t _size = 0;
 };
 
-// often used filters
+// often used filters, these are copied verbatim using our multi filter
+// with @<maxdimleft><maxdimright> syntax from
+// https://en.wikipedia.org/wiki/DE-9IM#Spatial_predicates
 static CONSTEXPR DE9IMFilter FANY("*********");
-static CONSTEXPR DE9IMFilter FDISJOINT("FF*FF****");
 static CONSTEXPR DE9IMFilter FEQUALS("T*F**FFF*");
+static CONSTEXPR DE9IMFilter FDISJOINT("FF*FF****");
+static CONSTEXPR DE9IMMultiFilter FTOUCHES(
+    "FT*******|F**T*****|F***T****");
 static CONSTEXPR DE9IMFilter FCONTAINS("T*****FF*");
+static CONSTEXPR DE9IMMultiFilter FCOVERS(
+    "T*****FF*|*T****FF*|***T**FF*|****T*FF*");
+static CONSTEXPR DE9IMMultiFilter FINTERSECTS(
+    "T********|*T*******|***T*****|****T****");
 static CONSTEXPR DE9IMFilter FWITHIN("T*F**F***");
+static CONSTEXPR DE9IMMultiFilter FCOVEREDBY(
+    "T*F**F***|*TF**F***|**FT*F***|**F*TF***");
+static CONSTEXPR DE9IMMultiFilter FCROSSES(
+    "T*T******@01|T*T******@02|T*T******@12|T*****T**@10|T*****T**@20|"
+    "T*****T**@21|0********@11");
+static CONSTEXPR DE9IMMultiFilter FOVERLAPS(
+    "T*T***T**@00|T*T***T**@22|1*T***T**@11");
 
 // often used matrices
 static CONSTEXPR DE9IMatrix M0FFFFF102("0FFFFF102");
