@@ -401,6 +401,8 @@ class DE9IMMultiFilter {
  public:
   CONSTEXPR DE9IMMultiFilter() {}
 
+  CONSTEXPR DE9IMMultiFilter(const DE9IMFilter& filter) { add(filter); }
+
   CONSTEXPR DE9IMMultiFilter(std::initializer_list<DE9IMFilter> filters) {
     for (const auto& filter : filters) add(filter);
   }
@@ -420,6 +422,9 @@ class DE9IMMultiFilter {
       start = i + 1;
     }
   }
+
+  explicit DE9IMMultiFilter(const std::string& m)
+      : DE9IMMultiFilter(m.c_str()) {}
 
   bool matches(const DE9IMatrix& a) const {
     for (size_t i = 0; i < _size; i++) {

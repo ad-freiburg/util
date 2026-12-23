@@ -428,6 +428,15 @@ void GeoTest::testDE9IM() {
       TEST(de9im & crosses, ==, de9im.crosses());
     }
 
+    TEST(MultiFilter(std::string("T*F**F***@12|F********")).toString(), ==,
+         "T*F**F***@12|F********");
+
+    util::geo::DE9IMFilter single("T*F**F***@12");
+    MultiFilter fromSingle = single;
+    TEST(fromSingle.toString(), ==, "T*F**F***@12");
+    TEST(m & fromSingle);
+    TEST(m & single);
+
     TEST(m & MultiFilter("F|0|F|0|F|0|T"));
     TEST_THROWS(std::invalid_argument, MultiFilter("F|0|F|0|F|0|F|0"));
     TEST_THROWS(std::invalid_argument,
