@@ -434,6 +434,14 @@ class DE9IMMultiFilter {
   explicit DE9IMMultiFilter(const std::string& m)
       : DE9IMMultiFilter(m.c_str()) {}
 
+  DE9IMMultiFilter& operator=(const std::string& m) {
+    return *this = DE9IMMultiFilter(m);
+  }
+
+  DE9IMMultiFilter& operator=(std::initializer_list<DE9IMFilter> filters) {
+    return *this = DE9IMMultiFilter(filters);
+  }
+
   bool matches(const DE9IMatrix& a) const {
     for (size_t i = 0; i < _size; i++) {
       if (_filters[i].matches(a)) return true;

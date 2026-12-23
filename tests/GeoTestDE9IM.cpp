@@ -459,6 +459,20 @@ void GeoTest::testDE9IM() {
     TEST(MultiFilter("T|F") != MultiFilter("T"));
     TEST(MultiFilter("T|F") != MultiFilter("F|T"));
     TEST(MultiFilter() == MultiFilter(""));
+
+    MultiFilter assigned("T");
+    assigned = std::string("T@12|F");
+    TEST(assigned.toString(), ==, "T********@12|F********");
+    assigned = "F|T@21";
+    TEST(assigned.toString(), ==, "F********|T********@21");
+    assigned = {"T", "F"};
+    TEST(assigned.toString(), ==, "T********|F********");
+    TEST_THROWS(std::invalid_argument, assigned = "F|0|F|0|F|0|F|0");
+    TEST(assigned.toString(), ==, "T********|F********");
+    assigned = single;
+    TEST(assigned == single);
+    assigned = "";
+    TEST(assigned == MultiFilter());
     TEST(m & single);
 
     MultiFilter interior("1FF******|0FF******");
