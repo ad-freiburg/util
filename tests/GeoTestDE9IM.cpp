@@ -444,7 +444,60 @@ void GeoTest::testDE9IM() {
     MultiFilter fromSingle = single;
     TEST(fromSingle.toString(), ==, "T*F**F***@12");
     TEST(m & fromSingle);
+    TEST(fromSingle == single);
+    TEST(single == fromSingle);
+    TEST(!(fromSingle == DE9IMFilter("T*F**F***")));
+    TEST(!(MultiFilter("T*F**F***@12|F********") == single));
+    TEST(!(MultiFilter() == single));
+    TEST(fromSingle != DE9IMFilter("T*F**F***"));
+    TEST(DE9IMFilter("T*F**F***") != fromSingle);
+    TEST(!(fromSingle != single));
+
+    TEST(MultiFilter("T@12|F") == MultiFilter("T********@12|F********"));
+    TEST(!(MultiFilter("T@12|F") != MultiFilter("T********@12|F********")));
+    TEST(MultiFilter("T@12|F") != MultiFilter("T@21|F"));
+    TEST(MultiFilter("T|F") != MultiFilter("T"));
+    TEST(MultiFilter("T|F") != MultiFilter("F|T"));
+    TEST(MultiFilter() == MultiFilter(""));
     TEST(m & single);
+
+    MultiFilter interior("1FF******|0FF******");
+    TEST(interior.minInteriorDim(), ==, 0);
+    TEST(interior.minLeftInteriorDim(), ==, 0);
+    TEST(interior.minRightInteriorDim(), ==, 0);
+    TEST(interior.maxLeftInteriorDim(), ==, 1);
+
+    MultiFilter interiorRight("1**F**F**|0**F**F**");
+    TEST(interiorRight.maxRightInteriorDim(), ==, 1);
+    TEST(MultiFilter("1FFF**F**|0FFF**F**").maxInteriorDim(), ==, 1);
+
+    MultiFilter boundary("*1*1F****|*0*0F****");
+    TEST(boundary.minBoundaryDim(), ==, 0);
+    TEST(boundary.minLeftBoundaryDim(), ==, 0);
+    TEST(boundary.minRightBoundaryDim(), ==, 0);
+    TEST(MultiFilter("***1*****|*********").minLeftBoundaryDim(), ==, -1);
+
+    TEST(MultiFilter("********1|********0").maxExteriorDim(), ==, 1);
+
+    TEST(DE9IMFilter("***1*****").minRightInteriorDim(), ==, 1);
+    TEST(DE9IMFilter("******2**").minRightInteriorDim(), ==, 2);
+    TEST(DE9IMFilter("****1**1*").minRightInteriorDim(), ==, -1);
+
+    DE9IMFilter withDims("T********@12");
+    TEST(withDims.minLeftInteriorDim(), ==, 1);
+    TEST(withDims.maxLeftInteriorDim(), ==, 1);
+    TEST(withDims.minRightInteriorDim(), ==, 2);
+    TEST(withDims.maxRightInteriorDim(), ==, 2);
+    TEST(withDims.minInteriorDim(), ==, 1);
+    TEST(withDims.maxInteriorDim(), ==, 2);
+    TEST(DE9IMFilter("T********@1*").minRightInteriorDim(), ==, -1);
+
+    TEST(MultiFilter("T********@12|T********@01").minLeftInteriorDim(), ==, 0);
+    TEST(MultiFilter("T********@12|T********@01").maxLeftInteriorDim(), ==, 1);
+    TEST(MultiFilter("T********@12|T********@01").minRightInteriorDim(), ==, 1);
+
+    TEST(MultiFilter().minInteriorDim(), ==, 3);
+    TEST(MultiFilter().maxInteriorDim(), ==, -1);
 
     TEST(m & MultiFilter("F|0|F|0|F|0|T"));
     TEST_THROWS(std::invalid_argument, MultiFilter("F|0|F|0|F|0|F|0"));

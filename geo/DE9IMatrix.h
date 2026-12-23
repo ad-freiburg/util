@@ -288,6 +288,8 @@ class DE9IMFilter {
   }
 
   int16_t minLeftInteriorDim() const {
+    if (_dimLeft != DIM_ANY) return _dimLeft;
+
     uint16_t ret = 0;
     if (valAt(0) <= D2) ret = std::max(ret, valAt(0));
     if (valAt(1) <= D2) ret = std::max(ret, valAt(1));
@@ -297,10 +299,12 @@ class DE9IMFilter {
   }
 
   int16_t minRightInteriorDim() const {
+    if (_dimRight != DIM_ANY) return _dimRight;
+
     uint16_t ret = 0;
     if (valAt(0) <= D2) ret = std::max(ret, valAt(0));
-    if (valAt(4) <= D2) ret = std::max(ret, valAt(4));
-    if (valAt(7) <= D2) ret = std::max(ret, valAt(7));
+    if (valAt(3) <= D2) ret = std::max(ret, valAt(3));
+    if (valAt(6) <= D2) ret = std::max(ret, valAt(6));
 
     return static_cast<int16_t>(ret) - 1;
   }
@@ -310,6 +314,8 @@ class DE9IMFilter {
   }
 
   int16_t maxLeftInteriorDim() const {
+    if (_dimLeft != DIM_ANY) return _dimLeft;
+
     uint16_t ret = 0;
     ret = std::max(ret, valAt(0));
     ret = std::max(ret, valAt(1));
@@ -319,6 +325,8 @@ class DE9IMFilter {
   }
 
   int16_t maxRightInteriorDim() const {
+    if (_dimRight != DIM_ANY) return _dimRight;
+
     uint16_t ret = 0;
     ret = std::max(ret, valAt(0));
     ret = std::max(ret, valAt(3));
@@ -433,6 +441,46 @@ class DE9IMMultiFilter {
     return false;
   }
 
+  int16_t minInteriorDim() const {
+    return minOver(&DE9IMFilter::minInteriorDim);
+  }
+
+  int16_t minLeftInteriorDim() const {
+    return minOver(&DE9IMFilter::minLeftInteriorDim);
+  }
+
+  int16_t minRightInteriorDim() const {
+    return minOver(&DE9IMFilter::minRightInteriorDim);
+  }
+
+  int16_t maxInteriorDim() const {
+    return maxOver(&DE9IMFilter::maxInteriorDim);
+  }
+
+  int16_t maxLeftInteriorDim() const {
+    return maxOver(&DE9IMFilter::maxLeftInteriorDim);
+  }
+
+  int16_t maxRightInteriorDim() const {
+    return maxOver(&DE9IMFilter::maxRightInteriorDim);
+  }
+
+  int16_t minBoundaryDim() const {
+    return minOver(&DE9IMFilter::minBoundaryDim);
+  }
+
+  int16_t minLeftBoundaryDim() const {
+    return minOver(&DE9IMFilter::minLeftBoundaryDim);
+  }
+
+  int16_t minRightBoundaryDim() const {
+    return minOver(&DE9IMFilter::minRightBoundaryDim);
+  }
+
+  int16_t maxExteriorDim() const {
+    return maxOver(&DE9IMFilter::maxExteriorDim);
+  }
+
   std::string toString() const {
     std::string ret;
     for (size_t i = 0; i < _size; i++) {
@@ -442,8 +490,40 @@ class DE9IMMultiFilter {
     return ret;
   }
 
+  CONSTEXPR bool operator==(const DE9IMFilter& other) const {
+    return _size == 1 && _filters[0] == other;
+  }
+
+  CONSTEXPR bool operator==(const DE9IMMultiFilter& other) const {
+    if (_size != other._size) return false;
+    for (size_t i = 0; i < _size; i++) {
+      if (!(_filters[i] == other._filters[i])) return false;
+    }
+    return true;
+  }
+
+  CONSTEXPR bool operator!=(const DE9IMMultiFilter& other) const {
+    return !(*this == other);
+  }
+
  private:
   static const size_t MAX_FILTERS = 7;
+
+  int16_t minOver(int16_t (DE9IMFilter::*f)() const) const {
+    int16_t ret = 3;
+    for (size_t i = 0; i < _size; i++) {
+      ret = std::min(ret, (_filters[i].*f)());
+    }
+    return ret;
+  }
+
+  int16_t maxOver(int16_t (DE9IMFilter::*f)() const) const {
+    int16_t ret = -1;
+    for (size_t i = 0; i < _size; i++) {
+      ret = std::max(ret, (_filters[i].*f)());
+    }
+    return ret;
+  }
 
   CONSTEXPR void add(const DE9IMFilter& filter) {
     // dont store the same consecutive filter twice
@@ -530,6 +610,14 @@ inline bool operator&(const DE9IMMultiFilter& a, const DE9IMatrix& b) {
 
 inline bool operator&(const DE9IMatrix& a, const DE9IMMultiFilter& b) {
   return b.matches(a);
+}
+
+inline bool operator==(const DE9IMFilter& a, const DE9IMMultiFilter& b) {
+  return b == a;
+}
+
+inline bool operator!=(const DE9IMFilter& a, const DE9IMMultiFilter& b) {
+  return !(b == a);
 }
 
 inline std::ostream& operator<<(std::ostream& os, const DE9IMatrix a) {
