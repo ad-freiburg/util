@@ -34,7 +34,11 @@
 #endif
 
 #include <algorithm>
+#include <initializer_list>
 #include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 namespace util {
 namespace geo {
@@ -161,61 +165,27 @@ class DE9IMatrix {
   bool crosses2vs1() const { return II() && EI(); }
   bool crosses1vs1() const { return II() == D0; }
 
-  CONSTEXPR uint16_t getMatrix() const { return _m; }
-
- private:
-  uint16_t _m = 0;
-};
-
-class DE9IMatrixDim : public DE9IMatrix {
- public:
-  DE9IMatrixDim() {}
-
-  DE9IMatrixDim(const DE9IMatrix& m, uint8_t dimLeft, uint8_t dimRight)
-      : DE9IMatrix(m), _dims((dimLeft & 3) | ((dimRight & 3) << 2)) {}
-
-  explicit DE9IMatrixDim(uint32_t m)
-      : DE9IMatrix(static_cast<uint16_t>(m & 0xFFFF)),
-        _dims(static_cast<uint8_t>((m >> 16) & 0xFF)) {}
-
-  uint32_t getMatrixDim() const {
-    return (static_cast<uint32_t>(_dims) << 16) | getMatrix();
+  int16_t getMaxLeftDim() const {
+    return static_cast<int16_t>(std::max(II(), std::max(IB(), IE()))) - 1;
   }
 
-  uint8_t getDimLeft() const { return _dims & 3; }
-  uint8_t getDimRight() const { return (_dims >> 2) & 3; }
-
-  DE9IMatrixDim transpose() const {
-    return {DE9IMatrix::transpose(), getDimRight(), getDimLeft()};
-  }
-
-  DE9IMatrixDim& uniteRowGeoms(const DE9IMatrixDim& other) {
-    DE9IMatrix::uniteRowGeoms(other);
-    _dims = std::max(getDimLeft(), other.getDimLeft()) |
-            (std::max(getDimRight(), other.getDimRight()) << 2);
-    return *this;
-  }
-
-  DE9IMatrixDim& elementwiseMax(const DE9IMatrixDim& other) {
-    DE9IMatrix::elementwiseMax(other);
-    _dims = std::max(getDimLeft(), other.getDimLeft()) |
-            (std::max(getDimRight(), other.getDimRight()) << 2);
-    return *this;
+  int16_t getMaxRightDim() const {
+    return static_cast<int16_t>(std::max(II(), std::max(BI(), EI()))) - 1;
   }
 
   bool overlaps() const {
     // see https://en.wikipedia.org/wiki/DE-9IM
     // dimensions must be equal!
-    if (getDimLeft() != getDimRight()) return false;
+    if (getMaxLeftDim() != getMaxRightDim()) return false;
 
     // otherwise, the overlaps depends on the dimension
-    return getDimLeft() == 1 ? overlaps1() : overlaps02();
+    return getMaxLeftDim() == 1 ? overlaps1() : overlaps02();
   }
 
   bool crosses() const {
     // see https://en.wikipedia.org/wiki/DE-9IM
-    uint8_t l = getDimLeft();
-    uint8_t r = getDimRight();
+    int16_t l = getMaxLeftDim();
+    int16_t r = getMaxRightDim();
 
     // result of crosses depends on the dimension pairing
     if (l == 0 && r == 1) return crosses0vs1();
@@ -228,39 +198,54 @@ class DE9IMatrixDim : public DE9IMatrix {
     return false;
   }
 
+  CONSTEXPR uint16_t getMatrix() const { return _m; }
+
  private:
-  uint8_t _dims = 0;
+  uint16_t _m = 0;
 };
 
 class DE9IMFilter {
  public:
-  DE9IMFilter() {}
+  CONSTEXPR DE9IMFilter() : _dimLeft(DIM_ANY), _dimRight(DIM_ANY) {}
 
-  CONSTEXPR DE9IMFilter(const char* m) {
+  CONSTEXPR DE9IMFilter(const char* m, size_t len = 12) : DE9IMFilter() {
     if (!m) return;
-    for (size_t i = 0; i < 8; i++) {
-      if (!m[i]) return;
-      if (m[i] >= '0' && m[i] <= '2') {
-        _equalityMask |= (D2 << (i * 2));
-        _equalityValues |= ((m[i] - '0' + 1) << (i * 2));
-      }
-      if (m[i] == 'F' || m[i] == 'f') {
-        _equalityMask |= (D2 << (i * 2));
-      }
-      if (m[i] == 'T' || m[i] == 't') {
-        _trueMask |= (D2 << (i * 2));
+
+    size_t i = 0;
+    for (; i < len && m[i] && m[i] != '@'; i++) {
+      if (i < 8) {
+        if (m[i] >= '0' && m[i] <= '2') {
+          _equalityMask |= (D2 << (i * 2));
+          _equalityValues |= ((m[i] - '0' + 1) << (i * 2));
+        }
+        if (m[i] == 'F' || m[i] == 'f') {
+          _equalityMask |= (D2 << (i * 2));
+        }
+        if (m[i] == 'T' || m[i] == 't') {
+          _trueMask |= (D2 << (i * 2));
+        }
+      } else if (i == 8) {
+        if (m[i] == 'F' || m[i] == 'f') _eeVal = F;
+        if (m[i] == '0') _eeVal = D0;
+        if (m[i] == '1') _eeVal = D1;
+        if (m[i] == '2') _eeVal = D2;
+        if (m[i] == 'T' || m[i] == 't') _eeVal = T;
       }
     }
-    if (!m[8]) return;
 
-    if (m[8] == 'F' || m[8] == 'f') _eeVal = F;
-    if (m[8] == '0') _eeVal = D0;
-    if (m[8] == '1') _eeVal = D1;
-    if (m[8] == '2') _eeVal = D2;
-    if (m[8] == 'T' || m[8] == 't') _eeVal = T;
+    if (i + 1 >= len || !m[i] || !m[i + 1]) return;
+    if (m[i + 1] >= '0' && m[i + 1] <= '2') _dimLeft = m[i + 1] - '0';
+
+    if (i + 2 >= len) return;
+    if (m[i + 2] >= '0' && m[i + 2] <= '2') _dimRight = m[i + 2] - '0';
   }
 
+  DE9IMFilter(const std::string& m) : DE9IMFilter(m.c_str()) {}
+
   bool matches(const DE9IMatrix a) const {
+    if (_dimLeft != DIM_ANY && _dimLeft != a.getMaxLeftDim()) return false;
+    if (_dimRight != DIM_ANY && _dimRight != a.getMaxRightDim()) return false;
+
     if (_eeVal == F || _eeVal == D0 || _eeVal == D1) return false;
     if ((a.getMatrix() & _equalityMask) != _equalityValues) return false;
 
@@ -381,13 +366,20 @@ class DE9IMFilter {
       if (valAt(i) == T) ret[i] = 'T';
     }
 
+    if (_dimLeft != DIM_ANY || _dimRight != DIM_ANY) {
+      ret += "@**";
+      if (_dimLeft != DIM_ANY) ret[10] = '0' + _dimLeft;
+      if (_dimRight != DIM_ANY) ret[11] = '0' + _dimRight;
+    }
+
     return ret;
   }
 
-  bool operator==(const DE9IMFilter& other) const {
+  CONSTEXPR bool operator==(const DE9IMFilter& other) const {
     return _equalityMask == other._equalityMask &&
            _trueMask == other._trueMask &&
-           _equalityValues == other._equalityValues && _eeVal == other._eeVal;
+           _equalityValues == other._equalityValues && _eeVal == other._eeVal &&
+           _dimLeft == other._dimLeft && _dimRight == other._dimRight;
   }
 
   bool operator!=(const DE9IMFilter& other) const {
@@ -395,10 +387,70 @@ class DE9IMFilter {
   }
 
  private:
+  enum : uint8_t { DIM_ANY = 3 };
+
   uint16_t _equalityMask = 0;
   uint16_t _trueMask = 0;
   uint16_t _equalityValues = 0;
   uint8_t _eeVal = STAR;
+  uint8_t _dimLeft : 2;
+  uint8_t _dimRight : 2;
+};
+
+class DE9IMMultiFilter {
+ public:
+  CONSTEXPR DE9IMMultiFilter() {}
+
+  CONSTEXPR DE9IMMultiFilter(std::initializer_list<DE9IMFilter> filters) {
+    for (const auto& filter : filters) add(filter);
+  }
+
+  DE9IMMultiFilter(const std::vector<DE9IMFilter>& filters) {
+    for (const auto& filter : filters) add(filter);
+  }
+
+  CONSTEXPR explicit DE9IMMultiFilter(const char* m) {
+    if (!m) return;
+
+    size_t start = 0;
+    for (size_t i = 0;; i++) {
+      if (m[i] && m[i] != '|') continue;
+      if (i > start) add(DE9IMFilter(m + start, i - start));
+      if (!m[i]) return;
+      start = i + 1;
+    }
+  }
+
+  bool matches(const DE9IMatrix& a) const {
+    for (size_t i = 0; i < _size; i++) {
+      if (_filters[i].matches(a)) return true;
+    }
+    return false;
+  }
+
+  std::string toString() const {
+    std::string ret;
+    for (size_t i = 0; i < _size; i++) {
+      if (i) ret += "|";
+      ret += _filters[i].toString();
+    }
+    return ret;
+  }
+
+ private:
+  static const size_t MAX_FILTERS = 7;
+
+  CONSTEXPR void add(const DE9IMFilter& filter) {
+    // dont store the same consecutive filter twice
+    if (_size > 0 && _filters[_size - 1] == filter) return;
+    if (_size == MAX_FILTERS) {
+      throw std::invalid_argument("Too many filters for DE9IMMultiFilter");
+    }
+    _filters[_size++] = filter;
+  }
+
+  DE9IMFilter _filters[MAX_FILTERS];
+  uint8_t _size = 0;
 };
 
 // often used filters
@@ -446,6 +498,14 @@ inline bool operator&(const DE9IMFilter a, const DE9IMatrix b) {
 }
 
 inline bool operator&(const DE9IMatrix a, const DE9IMFilter b) {
+  return b.matches(a);
+}
+
+inline bool operator&(const DE9IMMultiFilter& a, const DE9IMatrix& b) {
+  return a.matches(b);
+}
+
+inline bool operator&(const DE9IMatrix& a, const DE9IMMultiFilter& b) {
   return b.matches(a);
 }
 

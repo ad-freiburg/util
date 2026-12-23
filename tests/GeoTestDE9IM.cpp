@@ -114,90 +114,56 @@ static void testDE9IMEmpty() {
 }
 
 // _____________________________________________________________________________
-static void testDE9IMatrixDim() {
-  {
-    DE9IMatrixDim m;
+static void testDE9IMMaxDims() {
+  TEST(DE9IMatrix().getMaxLeftDim(), ==, -1);
+  TEST(DE9IMatrix().getMaxRightDim(), ==, -1);
 
-    TEST(m.getMatrix(), ==, 0);
-    TEST(m.getMatrixDim(), ==, 0u);
-    TEST(int(m.getDimLeft()), ==, 0);
-    TEST(int(m.getDimRight()), ==, 0);
-    TEST(m.toString(), ==, "FFFFFFFF2");
+  // left geometry empty
+  TEST(DE9IMatrix("FFFFFF102").getMaxLeftDim(), ==, -1);
+  TEST(DE9IMatrix("FFFFFF102").getMaxRightDim(), ==, 1);
 
-    TEST(m & DE9IMFilter("FFFFFFFF2"));
-    TEST(m & FDISJOINT);
-    TEST(!(m & DE9IMFilter("T********")));
-  }
+  // each entry of the interior row / column is considered
+  TEST(DE9IMatrix("2FFFFFFF2").getMaxLeftDim(), ==, 2);
+  TEST(DE9IMatrix("2FFFFFFF2").getMaxRightDim(), ==, 2);
+  TEST(DE9IMatrix("F1FFFFFF2").getMaxLeftDim(), ==, 1);
+  TEST(DE9IMatrix("F1FFFFFF2").getMaxRightDim(), ==, -1);
+  TEST(DE9IMatrix("FFF1FFFF2").getMaxLeftDim(), ==, -1);
+  TEST(DE9IMatrix("FFF1FFFF2").getMaxRightDim(), ==, 1);
+  TEST(DE9IMatrix("FF1FF0212").getMaxLeftDim(), ==, 1);
+  TEST(DE9IMatrix("FF1FF0212").getMaxRightDim(), ==, 2);
 
-  {
-    DE9IMatrixDim m(DE9IMatrix("20FF1F1F2"), 2, 1);
+  // the boundary and exterior entries are not
+  TEST(DE9IMatrix("0FFF22F22").getMaxLeftDim(), ==, 0);
+  TEST(DE9IMatrix("0FFF22F22").getMaxRightDim(), ==, 0);
 
-    TEST(m.getMatrix(), ==, 0x2207);
-    TEST(m.getMatrixDim(), ==, 0x62207u);
-    TEST(int(m.getDimLeft()), ==, 2);
-    TEST(int(m.getDimRight()), ==, 1);
-    TEST(m.toString(), ==, "20FF1F1F2");
+  TEST(DE9IMatrix("FF1FF0212").transpose().getMaxLeftDim(), ==, 2);
+  TEST(DE9IMatrix("FF1FF0212").transpose().getMaxRightDim(), ==, 1);
 
-    TEST(m & DE9IMFilter("20FF1F1F2"));
-    TEST(m & DE9IMFilter("TT**T*T*2"));
-    TEST(!(m & DE9IMFilter("20FF0F1F2")));
-    TEST(!(m & FDISJOINT));
-  }
-
-  {
-    DE9IMatrixDim m(0x62207u);
-
-    TEST(m.getMatrix(), ==, 0x2207);
-    TEST(m.getMatrixDim(), ==, 0x62207u);
-    TEST(int(m.getDimLeft()), ==, 2);
-    TEST(int(m.getDimRight()), ==, 1);
-    TEST(m.toString(), ==, "20FF1F1F2");
-
-    TEST(m & DE9IMFilter("20FF1F1F2"));
-    TEST(m & DE9IMFilter("TT**T*T*2"));
-    TEST(!(m & DE9IMFilter("20FF0F1F2")));
-    TEST(!(m & FDISJOINT));
-  }
-
-  for (uint8_t a = 0; a < 3; a++) {
-    for (uint8_t b = 0; b < 3; b++) {
-      DE9IMatrixDim m(DE9IMatrixDim("212F01FF2", a, b).getMatrixDim());
-      TEST(int(m.getDimLeft()), ==, int(a));
-      TEST(int(m.getDimRight()), ==, int(b));
-      TEST(m & DE9IMFilter("212F01FF2"));
-    }
-  }
-
-  for (uint8_t a = 0; a < 3; a++) {
-    for (uint8_t b = 0; b < 3; b++) {
-      DE9IMatrixDim m("210F12FF2", a, b);
-      DE9IMatrixDim t = m.transpose();
-      TEST(t.toString(), ==, "2FF11F022");
-      TEST(int(t.getDimLeft()), ==, int(b));
-      TEST(int(t.getDimRight()), ==, int(a));
-      TEST(t.transpose().getMatrixDim(), ==, m.getMatrixDim());
-    }
-  }
-
-  // see https://en.wikipedia.org/wiki/DE-9IM, we need the left and right dim
-  // for overlaps() and crosses()
-  for (uint8_t a = 0; a < 3; a++) {
-    for (uint8_t b = 0; b < 3; b++) {
-      DE9IMatrixDim m1("1F1FFF1F2", a, b);
-      DE9IMatrixDim m0("0F1FFF1F2", a, b);
-      TEST(m1.overlaps(), ==, (a == b));
+  const char* dims = "012";
+  for (int a = 0; a < 3; a++) {
+    for (int b = 0; b < 3; b++) {
+      std::string both = "0FFFFFFF2";
+      both[2] = dims[a];
+      both[6] = dims[b];
+      DE9IMatrix m0(both);
+      TEST(m0.getMaxLeftDim(), ==, a);
+      TEST(m0.getMaxRightDim(), ==, b);
       TEST(m0.overlaps(), ==, (a == b && a != 1));
-      TEST(m1.crosses(), ==, (a != b));
       TEST(m0.crosses(), ==, (a != b || a == 1));
-
-      DE9IMatrixDim left("1F1FFFFF2", a, b);
-      DE9IMatrixDim right("1FFFFF1F2", a, b);
-      TEST(!left.overlaps());
-      TEST(!right.overlaps());
-      TEST(left.crosses(), ==, (a < b));
-      TEST(right.crosses(), ==, (a > b));
     }
   }
+
+  TEST(DE9IMatrix("1F1FFF1F2").overlaps());
+  TEST(!DE9IMatrix("1F1FFF1F2").crosses());
+
+  TEST(!DE9IMatrix("1FF0FF212").overlaps());
+  TEST(!DE9IMatrix("1FF0FF212").crosses());
+  TEST(!DE9IMatrix("212FF1FF2").overlaps());
+  TEST(!DE9IMatrix("212FF1FF2").crosses());
+  TEST(!DE9IMatrix("FF1FF0102").overlaps());
+  TEST(!DE9IMatrix("FF1FF0102").crosses());
+  TEST(!DE9IMatrix().overlaps());
+  TEST(!DE9IMatrix().crosses());
 }
 
 // _____________________________________________________________________________
@@ -365,6 +331,113 @@ void GeoTest::testDE9IM() {
   }
 
   {
+    util::geo::DE9IMatrix m("1FF0FF212");
+
+    TEST(m & DE9IMFilter("T*F**F***@12"));
+    TEST(DE9IMFilter("T*F**F***@12") & m);
+    TEST(m & DE9IMFilter(std::string("T*F**F***@12")));
+    TEST(m & DE9IMFilter("T*F**F***@1*"));
+    TEST(m & DE9IMFilter("T*F**F***@*2"));
+    TEST(m & DE9IMFilter("T*F**F***@**"));
+    TEST(m & DE9IMFilter());
+
+    TEST(!(m & DE9IMFilter("T*F**F***@21")));
+    TEST(!(m & DE9IMFilter("T*F**F***@11")));
+    TEST(!(m & DE9IMFilter("T*F**F***@22")));
+    TEST(!(m & DE9IMFilter("*********@0*")));
+    TEST(!(m & DE9IMFilter("*********@*0")));
+
+    TEST(!(m & DE9IMFilter("F********@12")));
+    TEST(!(m & DE9IMFilter("F********@**")));
+
+    TEST(m.transpose() & DE9IMFilter("T*****FF*@21"));
+    TEST(!(m.transpose() & DE9IMFilter("T*****FF*@12")));
+
+    TEST(m & "T*F**F***@12");
+    TEST(!(m & "T*F**F***@21"));
+
+    TEST(m & "T*F**F***");
+    TEST(!(m & "F*F**F***"));
+    TEST(m & DE9IMFilter("T*F**F***"));
+    TEST(DE9IMFilter("T*F**F***").toString(), ==, "T*F**F***");
+    TEST(DE9IMFilter("012**T**T").toString(), ==, "012**T**T");
+
+    TEST(DE9IMFilter("T*F**F***@12").toString(), ==, "T*F**F***@12");
+    TEST(DE9IMFilter("T*F**F**2@*0").toString(), ==, "T*F**F**2@*0");
+    TEST(DE9IMFilter().toString(), ==, "*********");
+    TEST(DE9IMFilter("").toString(), ==, "*********");
+    TEST(DE9IMFilter("1").toString(), ==, "1********");
+    TEST(DE9IMFilter("12").toString(), ==, "12*******");
+    TEST(DE9IMFilter("@12").toString(), ==, "*********@12");
+    TEST(DE9IMFilter("T@12").toString(), ==, "T********@12");
+    TEST(DE9IMFilter("T********@").toString(), ==, "T********");
+    TEST(DE9IMFilter("T********@1").toString(), ==, "T********@1*");
+
+    TEST(DE9IMFilter("T********@12") == DE9IMFilter("T********@12"));
+    TEST(DE9IMFilter("T********@12") != DE9IMFilter("T********@*2"));
+    TEST(DE9IMFilter("T********@12") != DE9IMFilter("T********@1*"));
+    TEST(DE9IMFilter("T********@12") != DE9IMFilter("F********@12"));
+  }
+
+  {
+    typedef util::geo::DE9IMMultiFilter MultiFilter;
+    util::geo::DE9IMatrix m("1FF0FF212");
+
+    TEST(m & MultiFilter({"T*F**F***@12"}));
+    TEST(m & MultiFilter({"T*F**F***@12", "T********@21"}));
+    TEST(m & MultiFilter({"T********@21", "T*F**F***@12"}));
+    TEST(MultiFilter({"T********@21", "T*F**F***@12"}) & m);
+    TEST(m & MultiFilter({"T********@21", "T*F**F***"}));
+
+    TEST(!(m & MultiFilter({"T********@21"})));
+    TEST(!(m & MultiFilter({"T********@21", "F********@12"})));
+    TEST(!(m & MultiFilter()));
+
+    std::vector<util::geo::DE9IMFilter> filters = {"T********@21",
+                                                   "T********@12"};
+    TEST(m & MultiFilter(filters));
+
+    TEST(MultiFilter().toString(), ==, "");
+    TEST(MultiFilter({"T*F**F***@12"}).toString(), ==, "T*F**F***@12");
+    TEST(MultiFilter({"T*F**F***@12", "T********"}).toString(), ==,
+         "T*F**F***@12|T********");
+
+    TEST(m & MultiFilter("T*F**F***@12"));
+    TEST(m & MultiFilter("T********@21|T*F**F***@12"));
+    TEST(m & MultiFilter("T********@21|T*F**F***"));
+    TEST(m & std::string("T*F**F***@12"));
+    TEST(!(m & MultiFilter("T********@21|F********@12")));
+    TEST(!(m & MultiFilter("T********@21|")));
+    TEST(!(m & MultiFilter("")));
+
+    TEST(MultiFilter("").toString(), ==, "");
+    TEST(MultiFilter("T*F**F***@12|T********").toString(), ==,
+         "T*F**F***@12|T********");
+    TEST(MultiFilter("|T*F**F***@12||T********@*1|").toString(), ==,
+         "T*F**F***@12|T********@*1");
+    TEST(MultiFilter("T@1|2|T@|1").toString(), ==,
+         "T********@1*|2********|T********|1********");
+
+    MultiFilter overlaps("T*T***T**@00|T*T***T**@22|1*T***T**@11");
+    MultiFilter crosses(
+        "T*T******@01|T*T******@02|T*T******@12|T*****T**@10|T*****T**@20|"
+        "T*****T**@21|0********@11");
+    for (uint32_t i = 0; i <= 0xFFFF; i++) {
+      util::geo::DE9IMatrix de9im(static_cast<uint16_t>(i));
+      TEST(de9im & overlaps, ==, de9im.overlaps());
+      TEST(de9im & crosses, ==, de9im.crosses());
+    }
+
+    TEST(m & MultiFilter("F|0|F|0|F|0|T"));
+    TEST_THROWS(std::invalid_argument, MultiFilter("F|0|F|0|F|0|F|0"));
+    TEST_THROWS(std::invalid_argument,
+                MultiFilter({"F", "0", "F", "0", "F", "0", "F", "0"}));
+    std::vector<util::geo::DE9IMFilter> tooMany = {"F", "0", "F", "0",
+                                                   "F", "0", "F", "0"};
+    TEST_THROWS(std::invalid_argument, MultiFilter(tooMany));
+  }
+
+  {
     auto a = lineFromWKT<int>("LINESTRING(1 1, 2 2)");
     auto b = lineFromWKT<int>("LINESTRING(0 0, 4 4)");
     XSortedLine<int> ax(a);
@@ -425,5 +498,5 @@ void GeoTest::testDE9IM() {
   }
 
   testDE9IMEmpty();
-  testDE9IMatrixDim();
+  testDE9IMMaxDims();
 }
