@@ -383,13 +383,13 @@ void GeoTest::testDE9IM() {
     typedef util::geo::DE9IMMultiFilter MultiFilter;
     util::geo::DE9IMatrix m("1FF0FF212");
 
-    TEST(m & MultiFilter({"T*F**F***@12"}));
+    TEST(m & MultiFilter{"T*F**F***@12"});
     TEST(m & MultiFilter({"T*F**F***@12", "T********@21"}));
     TEST(m & MultiFilter({"T********@21", "T*F**F***@12"}));
     TEST(MultiFilter({"T********@21", "T*F**F***@12"}) & m);
     TEST(m & MultiFilter({"T********@21", "T*F**F***"}));
 
-    TEST(!(m & MultiFilter({"T********@21"})));
+    TEST(!(m & MultiFilter{"T********@21"}));
     TEST(!(m & MultiFilter({"T********@21", "F********@12"})));
     TEST(!(m & MultiFilter()));
 
@@ -398,7 +398,7 @@ void GeoTest::testDE9IM() {
     TEST(m & MultiFilter(filters));
 
     TEST(MultiFilter().toString(), ==, "");
-    TEST(MultiFilter({"T*F**F***@12"}).toString(), ==, "T*F**F***@12");
+    TEST(MultiFilter{"T*F**F***@12"}.toString(), ==, "T*F**F***@12");
     TEST(MultiFilter({"T*F**F***@12", "T********"}).toString(), ==,
          "T*F**F***@12|T********");
 
